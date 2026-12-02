@@ -1,4 +1,4 @@
-// index.js - RENDER ÜÇÜN TAM OPTİMİZƏ EDİLMİŞ SÜRƏTLİ VERSİYA (v2.1 - lag/menyu/bildiriş düzəlişləri)
+// index.js - v3.0 (OTP/SMS düzəlişi, tam dil dəstəyi, avtocavab/göndərmə ayrılması, bildiriş düzəlişi, lag azaldılması)
 const TelegramBot = require('node-telegram-bot-api');
 const { TelegramClient, Api } = require('telegram');
 const { StringSession } = require('telegram/sessions');
@@ -21,9 +21,9 @@ const SELF_URL = process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL || `htt
 setInterval(() => fetch(SELF_URL).catch(() => {}), 4 * 60 * 1000);
 
 // ============ KONFİQ ============
-const BOT_TOKEN = "8973379504:AAEGZlWa5_0pC-GL2oOvUXfIefyPT1GeXiY";
-const API_ID = 36726228;
-const API_HASH = "59b3c57e519c9cf2463b8725bc7c4f36";
+const BOT_TOKEN = process.env.BOT_TOKEN || "8973379504:AAEGZlWa5_0pC-GL2oOvUXfIefyPT1GeXiY";
+const API_ID = parseInt(process.env.API_ID) || 36726228;
+const API_HASH = process.env.API_HASH || "59b3c57e519c9cf2463b8725bc7c4f36";
 const FIREBASE_URL = "https://botadmin-53dc8-default-rtdb.europe-west1.firebasedatabase.app";
 const SUPPORT_URL = "https://t.me/EliteBotSupport";
 const ALL_BOTS_URL = "https://t.me/+1MsfqoAHmaQ1ZTli";
@@ -79,312 +79,7 @@ async function updateDB(path, partial) {
 }
 
 // ============ DİL FAYLLARI ============
-const langData = {
-  az: {
-    about: "🤖 *ELITE OTOMESAJ BOTU*\n\nXoş gəlmisiniz! Zəhmət olmasa, aşağıdakı menyudan əməliyyat seçin.",
-    sub_msg: "Aşağıdakı kanallara abunə olun:", sub_btn: "✅ Abunəlikləri Təsdiqlə",
-    checking: "⏳ Abunəlik yoxlanılır...", confirmed: "✅ Təsdiqləndi!",
-    not_subscribed: "❌ Siz hələ bütün kanallara abunə olmamısınız!",
-    btn_act_lic: "🔑 Lisenziya Aktivləşdir", btn_buy_lic: "🛒 Lisenziya Al / Dəstək",
-    btn_price: "📋 Qiymət Cədvəli", btn_web: "🌐 Web Sitemiz",
-    menu_lic: "✅ Lisenziya Aktivdir! Ana Menyu:",
-    btn_add_num: "➕ Yeni Nömrə Əlavə Et", btn_manage: "⚙️ Hesablarım",
-    enter_lic: "Lisenziya kodunu daxil edin (ELITE-12345):",
-    invalid_lic: "❌ Keçərsiz kod formatı.", not_found_lic: "❌ Lisenziya tapılmadı.",
-    blocked_lic: "❌ Bu lisenziya bloklanıb və ya müddəti bitib.",
-    used_lic: "❌ Bu lisenziya başqa istifadəçi tərəfindən istifadə olunur.",
-    success_lic: "✅ Lisenziya uğurla aktivləşdirildi!", no_lic: "❌ Aktiv lisenziyanız yoxdur.",
-    limit_reached: "❌ Lisenziya limitinizə çatdınız (Maks: {max}).",
-    enter_phone: "📱 Telegram nömrənizi daxil edin (+994501234567):",
-    no_numbers: "⚠️ Hələ heç bir nömrə əlavə edilməyib.",
-    my_accounts: "⚙️ *Aktiv Hesablarınız:*\n\n",
-    stopped: "🔴 Dayandırılıb", active: "🟢 Aktiv",
-    stop_btn: "⏹ Dayandır", resume_btn: "▶️ Başlat", back_main: "🔙 Ana Menyu",
-    phone_format: "⚠️ Nömrə '+' ilə başlamalıdır!",
-    otp_sent: "⏳ OTP kodu göndərilir...",
-    otp_info: "📩 Təhlükəsizlik kodunu daxil edin (boşluqla):",
-    err: "❌ Xəta: ", sess_lost: "⚠️ Sessiya itdi. Yenidən başlayın.",
-    login_success: "✅ {phone} hesabına giriş edildi!\n\nİndi qrupun istifadəçi adını (@) və ya linkini göndərin:",
-    otp_err: "❌ OTP səhvdir. Xəta: ",
-    group_added: "✅ Qrup əlavə olundu. (Cəmi {count} qrup)",
-    add_more: "➕ Başqa qrup əlavə et", finish_btn: "✅ Bitir və Davam Et",
-    send_group: "Qrupun adını (@) və ya linkini göndərin:",
-    ask_interval: "✅ İntervalı daxil edin (120-300 saniyə):",
-    interval_err: "⚠️ 120 ilə 300 arası rəqəm daxil edin.",
-    ch1_btn: "📢 Məcburi Kanal 1", ch2_btn: "📢 Məcburi Kanal 2",
-    stop_single: "⏹ +{phone} dayandırıldı.",
-    resume_single: "▶️ +{phone} başladı.",
-    source_prompt: "📥 Mənbə seçin:",
-    source_saved_btn: "💾 Yadda saxlanmış mesajlar",
-    source_library_btn: "📚 Kitabxanadan seç",
-    source_custom_btn: "🔗 Xüsusi Kanal/Qrup/Bot",
-    enter_source: "📢 Mənbə kanalının adını (@) və ya linkini göndərin:",
-    invalid_source: "❌ Mənbəyə giriş olmadı.",
-    source_set_saved: "✅ Mənbə: Yadda saxlanmış mesajlar.",
-    source_set_custom: "✅ Mənbə: {target}",
-    source_set_library: "✅ Mənbə: 📚 {name}",
-    cancel_btn: "❌ Ləğv et", groups_btn: "📋 Qrupları İdarə Et",
-    source_btn: "📥 Mənbəni İdarə Et", delete_btn: "🗑 Nömrəni Sil",
-    back_btn: "🔙 Geri", del_group_btn: "❌ Sil: {group}",
-    del_source_btn: "❌ Mənbəni sil", no_groups: "❌ Heç bir qrup yoxdur.",
-    confirm_delete_num: "❗️ +{phone} silinsin?",
-    confirm_delete_num_yes: "✅ Bəli, sil", confirm_delete_num_no: "❌ Xeyr",
-    num_deleted: "✅ +{phone} silindi.", group_deleted: "✅ Qrup silindi.",
-    source_deleted: "✅ Mənbə silindi.", add_group_btn: "➕ Yeni Qrup Əlavə Et",
-    change_source_btn: "🔄 Mənbəni Dəyiş", change_interval_btn: "⏱ Intervalı Dəyiş",
-    auto_reply_btn: "📩 Avtomatik Cavab", set_auto_reply: "📩 Avtomatik cavab mətnini daxil edin:",
-    auto_reply_set: "✅ Avtocavab aktivləşdirildi.", auto_reply_deleted: "✅ Avtocavab silindi.",
-    scan_btn: "🔍 Qrup Skanı", scanning: "⏳ Skan edilir...",
-    select_groups: "📋 Qruplardan seçin. Seçilmiş: {count}",
-    scan_select: "✅ Seç", scan_unselect: "❌ Sil",
-    scan_confirm: "✅ Seçilmişləri əlavə et", scan_more: "⏭ Növbəti", scan_back: "⏮ Əvvəlki",
-    scan_done: "✅ {count} qrup seçildi.", no_groups_found: "❌ Heç bir qrup tapılmadı.",
-    scan_page: "Səhifə {page}/{total}",
-    new_interval_prompt: "⏱ Yeni interval (120-300 saniyə):",
-    interval_updated: "✅ İnterval {sec} saniyəyə dəyişdirildi.",
-    session_expired: "⚠️ Sessiya bitdi. Yenidən skan edin.",
-    auto_reply_on: "🟢 Avtocavab aktiv", auto_reply_off: "🔴 Avtocavab dayandırılıb",
-    auto_reply_toggle_on: "▶️ Başlat", auto_reply_toggle_off: "⏹ Dayandır",
-    auto_reply_enabled: "✅ Avtocavab aktivləşdirildi.", auto_reply_disabled: "✅ Avtocavab dayandırıldı.",
-    admin_phone_change_prompt: "Nömrə yenilənməsi üçün təsdiq göndərildi.",
-    btn_all_bots: "🤖 Bütün Botlar", btn_renew_lic: "🔑 Lisenziyanı yenilə / Aktivləşdir",
-    lic_expired_msg: "⛔ Lisenziya müddəti bitdi. Bot avtomatik dayandırıldı.",
-    lic_frozen_msg: "❄️ Lisenziya dondurulub. Dəstəklə əlaqə saxlayın.",
-    pause_started: "⏳ {tours} tur tamamlandı. {min} dəqiqəlik fasilə başladı.",
-    err_group_restrict: "⚠️ Qrupda məhdudiyyət ({kind}): {group}\nHesab: +{phone}\n{detail}",
-    err_account_flood: "⚠️ Flood limiti: +{phone}\n{detail}",
-    err_account_logout: "⚠️ Hesab çıxış etdi: +{phone}\n{detail}",
-    err_account_other: "⚠️ Xəta (+{phone}): {detail}",
-    // NEW: Library
-    btn_library: "📚 Mesaj Kitabxanası", btn_stats: "📊 Statistikalar",
-    lib_title: "📚 *Mesaj Kitabxanası*\n\nMüstəqil məzmun mənbələriniz:",
-    lib_empty: "📚 Kitabxana boşdur. Yeni mənbə yaradın.",
-    lib_new: "➕ Yeni mənbə", lib_new_name: "📝 Mənbəyə ad verin:",
-    lib_new_content: "📤 İndi mənbənin məzmununu göndərin (mətn, şəkil və ya video):",
-    lib_saved: "✅ Mənbə yadda saxlanıldı: {name}",
-    lib_view_title: "📚 *Mənbə:* {name}\n\n📌 Növ: {type}\n📄 Məzmun: {content}",
-    lib_delete: "🗑 Sil", lib_edit: "✏️ Redaktə et", lib_use: "✅ Bu mənbəni istifadə et",
-    lib_confirm_delete: "❗️ '{name}' silinsin?",
-    lib_deleted: "✅ Mənbə silindi.",
-    lib_set_as_source: "✅ Mənbə təyin edildi: {name}",
-    // NEW: Stats
-    stats_title: "📊 *Statistikalar*",
-    stats_today: "Bugün", stats_week: "Son 7 gün", stats_month: "Son 30 gün", stats_total: "Ümumi",
-    stats_success: "Uğurlu", stats_failed: "Uğursuz",
-    stats_no_data: "Hələ heç bir göndəriş yoxdur.",
-    // NEW: License info
-    lic_info_title: "🔑 *Lisenziya Məlumatları*",
-    lic_code: "Kod", lic_type: "Növ", lic_start: "Başlama", lic_end: "Bitmə",
-    lic_days_left: "Qalan gün", lic_max_acc: "Hesab limiti"
-  },
-  tr: {
-    about: "🤖 *ELITE OTOMESAJ BOTU*\n\nHoş geldiniz!",
-    sub_msg: "Kanallara abone olun:", sub_btn: "✅ Aboneliği Doğrula",
-    checking: "⏳ Kontrol ediliyor...", confirmed: "✅ Onaylandı!",
-    not_subscribed: "❌ Tüm kanallara abone olmadınız!",
-    btn_act_lic: "🔑 Lisans Etkinleştir", btn_buy_lic: "🛒 Lisans Satın Al",
-    btn_price: "📋 Fiyat Listesi", btn_web: "🌐 Web Sitemiz",
-    menu_lic: "✅ Lisans Aktif! Ana Menü:", btn_add_num: "➕ Yeni Numara Ekle",
-    btn_manage: "⚙️ Hesaplarım", enter_lic: "Lisans kodunu girin:",
-    invalid_lic: "❌ Geçersiz format.", not_found_lic: "❌ Lisans bulunamadı.",
-    blocked_lic: "❌ Bu lisans engellenmiş.", used_lic: "❌ Bu lisans kullanılıyor.",
-    success_lic: "✅ Lisans etkinleştirildi!", no_lic: "❌ Aktif lisans yok.",
-    limit_reached: "❌ Limit aşıldı (Maks: {max}).",
-    enter_phone: "📱 Telegram numaranızı girin (+90501234567):",
-    no_numbers: "⚠️ Numara eklenmedi.", my_accounts: "⚙️ *Aktif Hesaplar:*\n\n",
-    stopped: "🔴 Durduruldu", active: "🟢 Aktif", stop_btn: "⏹ Durdur",
-    resume_btn: "▶️ Başlat", back_main: "🔙 Ana Menü",
-    phone_format: "⚠️ Numara '+' ile başlamalı!", otp_sent: "⏳ OTP gönderiliyor...",
-    otp_info: "📩 Kodu girin (boşlukla):", err: "❌ Hata: ",
-    sess_lost: "⚠️ Oturum kayboldu.", login_success: "✅ {phone} giriş yapıldı!",
-    otp_err: "❌ OTP yanlış: ", group_added: "✅ Grup eklendi.",
-    add_more: "➕ Grup ekle", finish_btn: "✅ Bitir", send_group: "Grup adı veya link:",
-    ask_interval: "✅ İnterval (120-300 saniye):", interval_err: "⚠️ 120-300 arası girin.",
-    ch1_btn: "📢 Kanal 1", ch2_btn: "📢 Kanal 2",
-    stop_single: "⏹ +{phone} durduruldu.", resume_single: "▶️ +{phone} başladı.",
-    source_prompt: "📥 Kaynak seçin:", source_saved_btn: "💾 Kaydedilmiş",
-    source_library_btn: "📚 Kütüphane", source_custom_btn: "🔗 Özel",
-    enter_source: "📢 Kaynak adı veya link:", invalid_source: "❌ Erişilemedi.",
-    source_set_saved: "✅ Kaynak: Kaydedilmiş.", source_set_custom: "✅ Kaynak: {target}",
-    source_set_library: "✅ Kaynak: 📚 {name}", cancel_btn: "❌ İptal",
-    groups_btn: "📋 Grupları Yönet", source_btn: "📥 Kaynağı Yönet",
-    delete_btn: "🗑 Sil", back_btn: "🔙 Geri", del_group_btn: "❌ Sil: {group}",
-    del_source_btn: "❌ Kaynağı sil", no_groups: "❌ Grup yok.",
-    confirm_delete_num: "❗️ +{phone} silinsin?", confirm_delete_num_yes: "✅ Evet",
-    confirm_delete_num_no: "❌ Hayır", num_deleted: "✅ Silindi.",
-    group_deleted: "✅ Grup silindi.", source_deleted: "✅ Kaynak silindi.",
-    add_group_btn: "➕ Grup ekle", change_source_btn: "🔄 Kaynağı değiştir",
-    change_interval_btn: "⏱ Aralığı değiştir", auto_reply_btn: "📩 Oto Yanıt",
-    set_auto_reply: "📩 Oto yanıt metni:", auto_reply_set: "✅ Aktif.",
-    auto_reply_deleted: "✅ Silindi.", scan_btn: "🔍 Grup Tara",
-    scanning: "⏳ Taranıyor...", select_groups: "📋 Seçin. Seçilen: {count}",
-    scan_select: "✅ Seç", scan_unselect: "❌ Sil", scan_confirm: "✅ Ekle",
-    scan_more: "⏭ Sonraki", scan_back: "⏮ Önceki", scan_done: "✅ {count} eklendi.",
-    no_groups_found: "❌ Grup bulunamadı.", scan_page: "Sayfa {page}/{total}",
-    new_interval_prompt: "⏱ Yeni (120-300):", interval_updated: "✅ Değiştirildi: {sec}",
-    session_expired: "⚠️ Oturum bitti.", auto_reply_on: "🟢 Aktif",
-    auto_reply_off: "🔴 Durduruldu", auto_reply_toggle_on: "▶️ Başlat",
-    auto_reply_toggle_off: "⏹ Durdur", auto_reply_enabled: "✅ Aktif.",
-    auto_reply_disabled: "✅ Durduruldu.", admin_phone_change_prompt: "Onay gönderildi.",
-    btn_all_bots: "🤖 Tüm Botlar", btn_renew_lic: "🔑 Yenile",
-    lic_expired_msg: "⛔ Lisans süresi doldu.",
-    lic_frozen_msg: "❄️ Lisans dondurulmuş.",
-    pause_started: "⏳ {tours} tur. {min} dk mola.",
-    err_group_restrict: "⚠️ Grup kısıtlaması: {group}",
-    err_account_flood: "⚠️ Flood: +{phone}", err_account_logout: "⚠️ Çıkış: +{phone}",
-    err_account_other: "⚠️ Hata: {detail}",
-    btn_library: "📚 Kütüphane", btn_stats: "📊 İstatistik",
-    lib_title: "📚 *Kütüphane*:", lib_empty: "📚 Boş.",
-    lib_new: "➕ Yeni kaynak", lib_new_name: "📝 Kaynak adı:",
-    lib_new_content: "📤 İçerik gönderin:", lib_saved: "✅ Kaydedildi: {name}",
-    lib_view_title: "📚 *{name}*\n📌 Tür: {type}\n📄 {content}",
-    lib_delete: "🗑 Sil", lib_edit: "✏️ Düzenle", lib_use: "✅ Kullan",
-    lib_confirm_delete: "❗️ '{name}' silinsin?", lib_deleted: "✅ Silindi.",
-    lib_set_as_source: "✅ Atandı: {name}",
-    stats_title: "📊 *İstatistik*", stats_today: "Bugün", stats_week: "7 gün",
-    stats_month: "30 gün", stats_total: "Toplam", stats_success: "Başarılı",
-    stats_failed: "Başarısız", stats_no_data: "Veri yok.",
-    lic_info_title: "🔑 *Lisans*", lic_code: "Kod", lic_type: "Tür",
-    lic_start: "Başlangıç", lic_end: "Bitiş", lic_days_left: "Kalan gün", lic_max_acc: "Hesap limiti"
-  },
-  en: {
-    about: "🤖 *ELITE OTOMESAJ BOTU*\n\nWelcome!",
-    sub_msg: "Subscribe to channels:", sub_btn: "✅ Verify",
-    checking: "⏳ Checking...", confirmed: "✅ Confirmed!",
-    not_subscribed: "❌ Not subscribed to all channels!",
-    btn_act_lic: "🔑 Activate License", btn_buy_lic: "🛒 Buy License",
-    btn_price: "📋 Price List", btn_web: "🌐 Our Website",
-    menu_lic: "✅ License Active!", btn_add_num: "➕ Add Number",
-    btn_manage: "⚙️ My Accounts", enter_lic: "Enter license code:",
-    invalid_lic: "❌ Invalid format.", not_found_lic: "❌ Not found.",
-    blocked_lic: "❌ License blocked.", used_lic: "❌ Already used.",
-    success_lic: "✅ Activated!", no_lic: "❌ No active license.",
-    limit_reached: "❌ Limit reached (Max: {max}).",
-    enter_phone: "📱 Enter phone (+994501234567):",
-    no_numbers: "⚠️ No numbers.", my_accounts: "⚙️ *My Accounts:*\n\n",
-    stopped: "🔴 Stopped", active: "🟢 Active", stop_btn: "⏹ Stop",
-    resume_btn: "▶️ Start", back_main: "🔙 Main Menu",
-    phone_format: "⚠️ Number must start with '+'!", otp_sent: "⏳ Sending OTP...",
-    otp_info: "📩 Enter code (with spaces):", err: "❌ Error: ",
-    sess_lost: "⚠️ Session lost.", login_success: "✅ Logged in to {phone}!",
-    otp_err: "❌ OTP wrong: ", group_added: "✅ Group added.",
-    add_more: "➕ Add group", finish_btn: "✅ Finish", send_group: "Send group (@) or link:",
-    ask_interval: "✅ Interval (120-300s):", interval_err: "⚠️ Enter 120-300.",
-    ch1_btn: "📢 Channel 1", ch2_btn: "📢 Channel 2",
-    stop_single: "⏹ +{phone} stopped.", resume_single: "▶️ +{phone} started.",
-    source_prompt: "📥 Select source:", source_saved_btn: "💾 Saved messages",
-    source_library_btn: "📚 Library", source_custom_btn: "🔗 Custom",
-    enter_source: "📢 Source (@) or link:", invalid_source: "❌ Cannot access.",
-    source_set_saved: "✅ Source: Saved.", source_set_custom: "✅ Source: {target}",
-    source_set_library: "✅ Source: 📚 {name}", cancel_btn: "❌ Cancel",
-    groups_btn: "📋 Groups", source_btn: "📥 Source", delete_btn: "🗑 Delete",
-    back_btn: "🔙 Back", del_group_btn: "❌ Delete: {group}",
-    del_source_btn: "❌ Delete source", no_groups: "❌ No groups.",
-    confirm_delete_num: "❗️ Delete +{phone}?", confirm_delete_num_yes: "✅ Yes",
-    confirm_delete_num_no: "❌ No", num_deleted: "✅ Deleted.",
-    group_deleted: "✅ Group deleted.", source_deleted: "✅ Source deleted.",
-    add_group_btn: "➕ Add group", change_source_btn: "🔄 Change source",
-    change_interval_btn: "⏱ Change interval", auto_reply_btn: "📩 Auto Reply",
-    set_auto_reply: "📩 Enter auto-reply:", auto_reply_set: "✅ Activated.",
-    auto_reply_deleted: "✅ Deleted.", scan_btn: "🔍 Scan Groups",
-    scanning: "⏳ Scanning...", select_groups: "📋 Select. Selected: {count}",
-    scan_select: "✅ Select", scan_unselect: "❌ Remove", scan_confirm: "✅ Add",
-    scan_more: "⏭ Next", scan_back: "⏮ Prev", scan_done: "✅ {count} added.",
-    no_groups_found: "❌ No groups.", scan_page: "Page {page}/{total}",
-    new_interval_prompt: "⏱ New (120-300):", interval_updated: "✅ Changed: {sec}s",
-    session_expired: "⚠️ Session expired.", auto_reply_on: "🟢 Active",
-    auto_reply_off: "🔴 Stopped", auto_reply_toggle_on: "▶️ Start",
-    auto_reply_toggle_off: "⏹ Stop", auto_reply_enabled: "✅ Enabled.",
-    auto_reply_disabled: "✅ Disabled.", admin_phone_change_prompt: "Confirmation sent.",
-    btn_all_bots: "🤖 All Bots", btn_renew_lic: "🔑 Renew",
-    lic_expired_msg: "⛔ License expired.", lic_frozen_msg: "❄️ License frozen.",
-    pause_started: "⏳ {tours} rounds. {min}min pause.",
-    err_group_restrict: "⚠️ Group restrict: {group}",
-    err_account_flood: "⚠️ Flood: +{phone}", err_account_logout: "⚠️ Logout: +{phone}",
-    err_account_other: "⚠️ Error: {detail}",
-    btn_library: "📚 Library", btn_stats: "📊 Statistics",
-    lib_title: "📚 *Library*:", lib_empty: "📚 Empty.",
-    lib_new: "➕ New source", lib_new_name: "📝 Source name:",
-    lib_new_content: "📤 Send content:", lib_saved: "✅ Saved: {name}",
-    lib_view_title: "📚 *{name}*\n📌 Type: {type}\n📄 {content}",
-    lib_delete: "🗑 Delete", lib_edit: "✏️ Edit", lib_use: "✅ Use",
-    lib_confirm_delete: "❗️ Delete '{name}'?", lib_deleted: "✅ Deleted.",
-    lib_set_as_source: "✅ Set: {name}",
-    stats_title: "📊 *Statistics*", stats_today: "Today", stats_week: "7d",
-    stats_month: "30d", stats_total: "Total", stats_success: "Success",
-    stats_failed: "Failed", stats_no_data: "No data.",
-    lic_info_title: "🔑 *License*", lic_code: "Code", lic_type: "Type",
-    lic_start: "Start", lic_end: "End", lic_days_left: "Days left", lic_max_acc: "Max accounts"
-  },
-  ru: {
-    about: "🤖 *ELITE*\n\nДобро пожаловать!",
-    sub_msg: "Подпишитесь:", sub_btn: "✅ Проверить",
-    checking: "⏳ Проверка...", confirmed: "✅ Подтверждено!",
-    not_subscribed: "❌ Не подписаны!",
-    btn_act_lic: "🔑 Активировать", btn_buy_lic: "🛒 Купить",
-    btn_price: "📋 Прайс", btn_web: "🌐 Сайт",
-    menu_lic: "✅ Лицензия активна!", btn_add_num: "➕ Добавить номер",
-    btn_manage: "⚙️ Аккаунты", enter_lic: "Введите код:",
-    invalid_lic: "❌ Неверный формат.", not_found_lic: "❌ Не найдена.",
-    blocked_lic: "❌ Заблокирована.", used_lic: "❌ Используется.",
-    success_lic: "✅ Активирована!", no_lic: "❌ Нет лицензии.",
-    limit_reached: "❌ Лимит (Макс: {max}).",
-    enter_phone: "📱 Номер (+994501234567):",
-    no_numbers: "⚠️ Нет номеров.", my_accounts: "⚙️ *Аккаунты:*\n\n",
-    stopped: "🔴 Остановлено", active: "🟢 Активно", stop_btn: "⏹ Стоп",
-    resume_btn: "▶️ Старт", back_main: "🔙 Меню",
-    phone_format: "⚠️ Номер с '+'!", otp_sent: "⏳ OTP...",
-    otp_info: "📩 Код (с пробелами):", err: "❌ Ошибка: ",
-    sess_lost: "⚠️ Сессия потеряна.", login_success: "✅ Вход в {phone}!",
-    otp_err: "❌ OTP неверен: ", group_added: "✅ Группа добавлена.",
-    add_more: "➕ Добавить", finish_btn: "✅ Готово", send_group: "Имя/ссылка группы:",
-    ask_interval: "✅ Интервал (120-300):", interval_err: "⚠️ От 120 до 300.",
-    ch1_btn: "📢 Канал 1", ch2_btn: "📢 Канал 2",
-    stop_single: "⏹ +{phone} остановлен.", resume_single: "▶️ +{phone} запущен.",
-    source_prompt: "📥 Источник:", source_saved_btn: "💾 Сохранённые",
-    source_library_btn: "📚 Библиотека", source_custom_btn: "🔗 Свой",
-    enter_source: "📢 Имя/ссылка:", invalid_source: "❌ Нет доступа.",
-    source_set_saved: "✅ Сохранённые.", source_set_custom: "✅ {target}",
-    source_set_library: "✅ 📚 {name}", cancel_btn: "❌ Отмена",
-    groups_btn: "📋 Группы", source_btn: "📥 Источник", delete_btn: "🗑 Удалить",
-    back_btn: "🔙 Назад", del_group_btn: "❌ {group}", del_source_btn: "❌ Удалить",
-    no_groups: "❌ Групп нет.", confirm_delete_num: "❗️ Удалить +{phone}?",
-    confirm_delete_num_yes: "✅ Да", confirm_delete_num_no: "❌ Нет",
-    num_deleted: "✅ Удалён.", group_deleted: "✅ Удалена.",
-    source_deleted: "✅ Удалён.", add_group_btn: "➕ Добавить",
-    change_source_btn: "🔄 Сменить", change_interval_btn: "⏱ Интервал",
-    auto_reply_btn: "📩 Автоответ", set_auto_reply: "📩 Текст:",
-    auto_reply_set: "✅ Активен.", auto_reply_deleted: "✅ Удалён.",
-    scan_btn: "🔍 Скан", scanning: "⏳ Скан...", select_groups: "📋 Выбрано: {count}",
-    scan_select: "✅", scan_unselect: "❌", scan_confirm: "✅ Добавить",
-    scan_more: "⏭", scan_back: "⏮", scan_done: "✅ {count} добавлено.",
-    no_groups_found: "❌ Не найдено.", scan_page: "{page}/{total}",
-    new_interval_prompt: "⏱ (120-300):", interval_updated: "✅ {sec}с",
-    session_expired: "⚠️ Сессия истекла.", auto_reply_on: "🟢 Активен",
-    auto_reply_off: "🔴 Остановлен", auto_reply_toggle_on: "▶️ Старт",
-    auto_reply_toggle_off: "⏹ Стоп", auto_reply_enabled: "✅ Включён.",
-    auto_reply_disabled: "✅ Выключен.", admin_phone_change_prompt: "Отправлено.",
-    btn_all_bots: "🤖 Все боты", btn_renew_lic: "🔑 Продлить",
-    lic_expired_msg: "⛔ Лицензия истекла.", lic_frozen_msg: "❄️ Заморожена.",
-    pause_started: "⏳ {tours} кругов. Пауза {min} мин.",
-    err_group_restrict: "⚠️ Ограничение: {group}",
-    err_account_flood: "⚠️ Flood: +{phone}", err_account_logout: "⚠️ Выход: +{phone}",
-    err_account_other: "⚠️ {detail}",
-    btn_library: "📚 Библиотека", btn_stats: "📊 Статистика",
-    lib_title: "📚 *Библиотека*:", lib_empty: "📚 Пусто.",
-    lib_new: "➕ Источник", lib_new_name: "📝 Имя:",
-    lib_new_content: "📤 Контент:", lib_saved: "✅ {name}",
-    lib_view_title: "📚 *{name}*\n📌 {type}\n📄 {content}",
-    lib_delete: "🗑", lib_edit: "✏️", lib_use: "✅ Использовать",
-    lib_confirm_delete: "❗️ Удалить '{name}'?", lib_deleted: "✅ Удалён.",
-    lib_set_as_source: "✅ {name}",
-    stats_title: "📊 *Статистика*", stats_today: "Сегодня", stats_week: "7д",
-    stats_month: "30д", stats_total: "Всего", stats_success: "Успешно",
-    stats_failed: "Ошибок", stats_no_data: "Нет данных.",
-    lic_info_title: "🔑 *Лицензия*", lic_code: "Код", lic_type: "Тип",
-    lic_start: "Начало", lic_end: "Конец", lic_days_left: "Осталось", lic_max_acc: "Лимит"
-  }
-};
+const langData = require('./lang');
 
 function t(key, lang = 'az', params = {}) {
   let text = langData[lang]?.[key] || langData['az'][key] || key;
@@ -1057,7 +752,7 @@ setInterval(async () => {
     if (global.runningAccounts.has(key)) continue; // göndərmə zamanı poll yükü yaratmasın
     try { await pollAutoReply(key, e); } catch (err) { arDiag(key).lastError = 'poll: ' + err.message; }
   }
-}, 45000);
+}, 60000);
 
 // Sinxronizasiya: avtocavab aktivdirsə client həmişə açıq olmalıdır
 setInterval(async () => {
@@ -1121,8 +816,8 @@ setInterval(async () => {
           const user = await getDB(`users/${chatId}`) || {};
           const lang = user.lang || 'az';
           let msg;
-          if (th === 0) msg = `⚠️ Lisenziyanız bu gün bitir! Dərhal yeniləyin.`;
-          else msg = `⚠️ Lisenziyanızın bitməsinə ${th} gün qalıb.\n\nYeniləmək üçün: ${SUPPORT_URL}`;
+          if (th === 0) msg = t('lic_warn_today', lang);
+          else msg = t('lic_warn_days', lang, { days: th, url: SUPPORT_URL });
           try {
             await bot.sendMessage(chatId, msg, {
               reply_markup: { inline_keyboard: [[{ text: t('btn_renew_lic', lang), url: SUPPORT_URL }]] }
@@ -1138,19 +833,19 @@ setInterval(async () => {
 
 // ============ MAIN MENU ============
 async function showMainMenu(chatId) {
-  const [lang, activeLicense, fullBotActive] = await Promise.all([
-    getLang(chatId), getDB(`users/${chatId}/activeLicense`), getDB(`users/${chatId}/fullBotActive`)
+  const [lang, activeLicense, fullBotActive, allBotsUrl] = await Promise.all([
+    getLang(chatId), getDB(`users/${chatId}/activeLicense`), getDB(`users/${chatId}/fullBotActive`),
+    getSetting('allBotsUrl', ALL_BOTS_URL)
   ]);
-  const user = { activeLicense, fullBotActive };
   let licActive = false, licExpText = "", isFrozen = false;
 
-  if (user?.activeLicense) {
-    const lic = await getDB(`licenses/${user.activeLicense}`);
+  if (activeLicense) {
+    const lic = await getDB(`licenses/${activeLicense}`);
     if (lic) {
       let expiry = lic.expireTimestamp || lic.expiresAt || lic.expireDate;
       if (!expiry && lic.durationDays) {
         expiry = Date.now() + (parseInt(lic.durationDays) * 24 * 60 * 60 * 1000);
-        await setDB(`licenses/${user.activeLicense}/expireTimestamp`, expiry);
+        setDB(`licenses/${activeLicense}/expireTimestamp`, expiry);
       }
       isFrozen = lic.frozen === true;
       const time = getLicenseExpiryMs({ expireTimestamp: expiry });
@@ -1158,8 +853,7 @@ async function showMainMenu(chatId) {
         licActive = lic.active !== false;
         if (time && !isNaN(time)) {
           const days = Math.ceil((time - Date.now()) / (1000 * 60 * 60 * 24));
-          const expDateStr = new Date(time).toLocaleDateString('az-AZ');
-          licExpText = ` (Bitmə: ${expDateStr} | Qalan: ${days} gün)`;
+          licExpText = t('lic_exp_text', lang, { date: new Date(time).toLocaleDateString(localeOf(lang)), days });
         }
       }
     }
@@ -1167,8 +861,7 @@ async function showMainMenu(chatId) {
 
   const keyboard = [];
   if (!licActive) {
-    const hadLicense = !!user?.activeLicense;
-    if (hadLicense) keyboard.push([{ text: t('btn_renew_lic', lang), url: SUPPORT_URL }]);
+    if (activeLicense) keyboard.push([{ text: t('btn_renew_lic', lang), url: SUPPORT_URL }]);
     keyboard.push([
       { text: t('btn_act_lic', lang), callback_data: 'enter_license' },
       { text: t('btn_buy_lic', lang), url: SUPPORT_URL }
@@ -1177,8 +870,8 @@ async function showMainMenu(chatId) {
       { text: t('btn_price', lang), url: 'https://t.me/EliteBotMedia' },
       { text: t('btn_web', lang), url: 'https://EliteBot.com' }
     ]);
-    keyboard.push([{ text: '💬 WhatsApp Dəstək', url: 'https://wa.me/19048477074' }]);
-    keyboard.push([{ text: '📩 Dəstək (Telegram)', url: SUPPORT_URL }]);
+    keyboard.push([{ text: t('btn_whatsapp', lang), url: 'https://wa.me/19048477074' }]);
+    keyboard.push([{ text: t('btn_support_tg', lang), url: SUPPORT_URL }]);
   } else {
     keyboard.push([
       { text: t('btn_add_num', lang), callback_data: 'add_new_number' },
@@ -1193,22 +886,22 @@ async function showMainMenu(chatId) {
       { text: t('btn_price', lang), url: 'https://t.me/EliteBotMedia' }
     ]);
     keyboard.push([
-      { text: '🔑 Lisenziya', callback_data: 'lic_info' },
+      { text: t('btn_lic_info', lang), callback_data: 'lic_info' },
       { text: t('btn_web', lang), url: 'https://EliteBot.com' }
     ]);
-    keyboard.push([{ text: user?.fullBotActive ? '⏹ Tam Botu Dayandır' : '🚀 Tam Botu Başlat', callback_data: 'start_full_bot' }]);
-    keyboard.push([{ text: '💬 WhatsApp Dəstək', url: 'https://wa.me/19048477074' }]);
-    keyboard.push([{ text: '📩 Dəstək (Telegram)', url: SUPPORT_URL }]);
+    keyboard.push([{ text: fullBotActive ? t('btn_full_stop', lang) : t('btn_full_start', lang), callback_data: 'start_full_bot' }]);
+    keyboard.push([{ text: t('btn_whatsapp', lang), url: 'https://wa.me/19048477074' }]);
+    keyboard.push([{ text: t('btn_support_tg', lang), url: SUPPORT_URL }]);
   }
-  const allBotsUrl = (await getDB('settings/allBotsUrl')) || ALL_BOTS_URL;
-  keyboard.push([{ text: t('btn_all_bots', lang), url: allBotsUrl }]);
+  keyboard.push([
+    { text: t('btn_all_bots', lang), url: allBotsUrl },
+    { text: t('btn_lang', lang), callback_data: 'change_language' }
+  ]);
 
-  const baseAboutText = t('about', lang);
   let header = '';
-  if (licActive) header = `✅ Lisenziya Aktivdir!${licExpText}\n\n`;
-  else if (isFrozen) header = `❄️ Lisenziya dondurulub.\n\n`;
-  const finalAbout = header + baseAboutText;
-  await sendOrUpdate(chatId, finalAbout, { parse_mode: 'Markdown', reply_markup: { inline_keyboard: keyboard }, noBack: true });
+  if (licActive) header = t('lic_active_hdr', lang, { exp: licExpText }) + '\n\n';
+  else if (isFrozen) header = t('lic_frozen_hdr', lang) + '\n\n';
+  await sendOrUpdate(chatId, header + t('about', lang), { parse_mode: 'Markdown', reply_markup: { inline_keyboard: keyboard }, noBack: true });
 }
 
 async function isSubscribed(userId) {
@@ -1217,9 +910,12 @@ async function isSubscribed(userId) {
   if (channels.length === 0) return true;
   for (const ch of channels) {
     try {
-      const member = await bot.getChatMember(ch.trim(), userId);
-      if (!['member', 'administrator', 'creator'].includes(member.status)) return false;
-    } catch (e) { return false; }
+      const member = await bot.getChatMember(String(ch).trim(), userId);
+      if (!['member', 'administrator', 'creator', 'restricted'].includes(member.status)) return false;
+    } catch (e) {
+      // Bot kanalda admin deyilsə yoxlamaq mümkün deyil -> istifadəçini bloklamırıq
+      console.log(`Abunəlik yoxlanmadı (${ch}): ${e.message}`);
+    }
   }
   return true;
 }
@@ -1288,16 +984,25 @@ async function onCallback(query) {
     if (Date.now() - last > 30 * 60 * 1000) { global.profileSavedAt[chatId] = Date.now(); saveUserProfile(chatId, query.from).catch(() => {}); }
   }
 
+  if (data === 'change_language') {
+    const kb = { inline_keyboard: [
+      [{ text: '🇦🇿 Azərbaycan', callback_data: 'lang_az' }, { text: '🇹🇷 Türkçe', callback_data: 'lang_tr' }],
+      [{ text: '🇬🇧 English', callback_data: 'lang_en' }, { text: '🇷🇺 Русский', callback_data: 'lang_ru' }],
+      [{ text: t('back_main', lang), callback_data: 'back_to_main' }]
+    ] };
+    await sendOrUpdate(chatId, t('lang_pick', lang), { reply_markup: kb, noBack: true });
+    return;
+  }
+
   if (data.startsWith('lang_') || data === 'check_sub') {
     let newLang = lang;
-    if (data.startsWith('lang_')) { newLang = data.split('_')[1]; setLangCache(chatId, newLang); await setDB(`users/${chatId}/lang`, newLang); }
-    if (data === 'check_sub') {
-      const wait = await bot.sendMessage(chatId, t('checking', newLang));
-      const ok = await isSubscribed(query.from.id);
-      await bot.deleteMessage(chatId, wait.message_id).catch(() => {});
-      if (ok) { await showMainMenu(chatId); return; }
+    if (data.startsWith('lang_')) {
+      const picked = data.split('_')[1];
+      if (langData[picked]) { newLang = picked; setLangCache(chatId, newLang); await setDB(`users/${chatId}/lang`, newLang); }
     }
-    const settings = { channel2: await getDB('settings/channel2') };
+    // Artıq abunədirsə abunə ekranı göstərilmir -> birbaşa menyu (dil dəyişəndə də)
+    if (await isSubscribed(query.from.id)) { await showMainMenu(chatId); return; }
+    const settings = { channel2: await getSetting('channel2', null) };
     const keyboard = {
       inline_keyboard: [
         [{ text: t('ch1_btn', newLang), url: settings.channel2 || 'https://t.me/EliteBotMedia' }],
@@ -1333,16 +1038,16 @@ async function onCallback(query) {
     const created = lic.dateCreated || '—';
     let expStr = '—', daysLeft = '—';
     if (expiry) {
-      expStr = new Date(expiry).toLocaleString('az-AZ');
+      expStr = new Date(expiry).toLocaleString(localeOf(lang));
       daysLeft = Math.max(0, Math.ceil((expiry - Date.now()) / (1000 * 60 * 60 * 24)));
     }
     const maxAcc = (lic.maxAccounts || 0) + (lic.bonusAccounts || 0);
-    const frozen = lic.frozen ? '\n❄️ *VƏZİYYƏT: DONDURULUB*' : '';
+    const frozen = lic.frozen ? '\n' + t('lic_frozen_state', lang) : '';
     const txt = `${t('lic_info_title', lang)}${frozen}\n\n` +
       `🔑 ${t('lic_code', lang)}: \`${lic.code}\`\n` +
       `📅 ${t('lic_start', lang)}: ${created}\n` +
       `⏳ ${t('lic_end', lang)}: ${expStr}\n` +
-      `📊 ${t('lic_days_left', lang)}: ${daysLeft} gün\n` +
+      `📊 ${t('lic_days_left', lang)}: ${daysLeft === '—' ? '—' : t('lic_days_val', lang, { n: daysLeft })}\n` +
       `👥 ${t('lic_max_acc', lang)}: ${maxAcc}`;
     await sendOrUpdate(chatId, txt, { parse_mode: 'Markdown', reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } });
     return;
@@ -1389,11 +1094,10 @@ async function onCallback(query) {
     for (const phone in userData.accounts) {
       const acc = userData.accounts[phone];
       const status = acc.status === 'ACTIVE' ? t('active', lang) : t('stopped', lang);
-      let src = '💾 Saved';
-      if (acc.messageSource?.type === 'custom') src = `📌 ${acc.messageSource.target}`;
-      else if (acc.messageSource?.type === 'library') src = `📚 ${acc.messageSource.name || 'Library'}`;
-      const intSec = acc.intervalSeconds || 120;
-      msg += `📱 +${phone}\n⏳ İnterval: ${intSec}s\n📥 Mənbə: ${src}\n📊 ${status}\n\n`;
+      let src = t('src_short_saved', lang);
+      if (acc.messageSource?.type === 'custom') src = t('src_short_custom', lang, { target: escapeMarkdown(acc.messageSource.target) });
+      else if (acc.messageSource?.type === 'library') src = t('src_short_library', lang, { name: escapeMarkdown(acc.messageSource.name || 'Library') });
+      msg += t('acc_card', lang, { phone, sec: getIntervalSec(acc), src, status });
       kb.push([
         { text: t('groups_btn', lang), callback_data: `groups_${phone}` },
         { text: t('source_btn', lang), callback_data: `source_${phone}` }
@@ -1461,8 +1165,8 @@ async function onCallback(query) {
     if (!src) { await showMainMenu(chatId); return; }
     const kb = {
       inline_keyboard: [
-        [{ text: '✅ Bəli', callback_data: `lib_delok_${id}` }],
-        [{ text: '❌ Xeyr', callback_data: 'library_menu' }]
+        [{ text: t('yes_btn', lang), callback_data: `lib_delok_${id}` }],
+        [{ text: t('no_btn', lang), callback_data: 'library_menu' }]
       ]
     };
     await sendOrUpdate(chatId, t('lib_confirm_delete', lang, { name: src.name }), { reply_markup: kb });
@@ -1492,7 +1196,7 @@ async function onCallback(query) {
       kb.push([{ text: `📱 +${phone}`, callback_data: `lib_assign_${id}_${phone}` }]);
     }
     kb.push([{ text: t('back_btn', lang), callback_data: 'library_menu' }]);
-    await sendOrUpdate(chatId, '📱 Hansı hesab üçün?', { reply_markup: { inline_keyboard: kb } });
+    await sendOrUpdate(chatId, t('lib_which_acc', lang), { reply_markup: { inline_keyboard: kb } });
     return;
   }
 
@@ -1505,7 +1209,9 @@ async function onCallback(query) {
     await setDB(`users/${chatId}/accounts/${phone}/messageSource`, {
       type: 'library', sourceId: id, name: src.name
     });
-    bot.sendMessage(chatId, t('lib_set_as_source', lang, { name: src.name })).then(m => setTimeout(() => bot.deleteMessage(chatId, m.message_id).catch(() => {}), 4000));
+    toast(chatId, t('lib_set_as_source', lang, { name: src.name }), 4000);
+    const sMode = await getDB(`users/${chatId}/setupMode`);
+    if (sMode === 'new') { await afterSourceChosen(chatId, phone, lang); return; }
     await onCallback({ message: query.message, data: `source_${phone}`, id: query.id, from: query.from, internal: true });
     return;
   }
@@ -1550,35 +1256,41 @@ async function onCallback(query) {
     const toggleData = enabled ? 'auto_reply_disable' : 'auto_reply_enable';
     const kb = {
       inline_keyboard: [
-        [{ text: '📝 Mesajı Dəyiş', callback_data: 'auto_reply_set' }],
+        [{ text: t('ar_change_btn', lang), callback_data: 'auto_reply_set' }],
         [{ text: toggleText, callback_data: toggleData }],
-        [{ text: '🔧 Diaqnostika', callback_data: 'ar_diag' }, { text: '🧹 Cooldown sıfırla', callback_data: 'ar_reset_cd' }],
+        [{ text: t('ar_diag_btn', lang), callback_data: 'ar_diag' }, { text: t('ar_reset_btn', lang), callback_data: 'ar_reset_cd' }],
         [{ text: t('back_main', lang), callback_data: 'back_to_main' }]
       ]
     };
-    await sendOrUpdate(chatId, `📩 *Avtomatik Cavab*\n\nStatus: ${status}\nMətn:\n${escapeMarkdown(txt)}`, { parse_mode: 'Markdown', reply_markup: kb });
+    await sendOrUpdate(chatId, t('ar_title', lang, { status, text: escapeMarkdown(txt) }), { parse_mode: 'Markdown', reply_markup: kb });
     return;
   }
   if (data === 'ar_reset_cd') {
     await setDB(`autoReplyCooldowns/${chatId}`, null);
     await setDB(`users/${chatId}/autoReplyCooldowns`, null);
     for (const k of Object.keys(global.autoReplyLast)) if (k.startsWith(`${chatId}_`)) delete global.autoReplyLast[k];
-    bot.sendMessage(chatId, '✅ Cooldown sıfırlandı. İndi eyni şəxs yenidən yazsa cavab alacaq.').then(m => setTimeout(() => bot.deleteMessage(chatId, m.message_id).catch(() => {}), 6000)).catch(() => {});
+    bot.sendMessage(chatId, t('ar_reset_done', lang)).then(m => setTimeout(() => bot.deleteMessage(chatId, m.message_id).catch(() => {}), 6000)).catch(() => {});
     return;
   }
   if (data === 'ar_diag') {
     const ud = await getUserFields(chatId, ['autoReplyEnabled', 'autoReplyMessage', 'accounts']);
-    let txt = `🔧 Avtocavab diaqnostikası\nAktiv: ${ud.autoReplyEnabled ? 'Bəli' : 'Xeyr'} | Mətn: ${ud.autoReplyMessage ? 'var' : 'YOXDUR'}\n`;
-    const days = (await getDB('settings/autoReplyCooldownDays')) || DEFAULT_AUTOREPLY_COOLDOWN_DAYS;
-    txt += `Cooldown: ${days} gün (eyni şəxsə)\n\n`;
+    const days = (await getSetting('autoReplyCooldownDays', DEFAULT_AUTOREPLY_COOLDOWN_DAYS)) || DEFAULT_AUTOREPLY_COOLDOWN_DAYS;
+    let txt = t('diag_head', lang, {
+      active: ud.autoReplyEnabled ? t('word_yes', lang) : t('word_no', lang),
+      has: ud.autoReplyMessage ? t('word_exists', lang) : t('word_missing', lang), days
+    });
+    const ago = (ts) => ts ? t('ago_sec', lang, { n: Math.round((Date.now() - ts) / 1000) }) : '—';
     for (const phone in (ud.accounts || {})) {
       const key = `${chatId}_${phone}`;
       const e = global.clients[key];
       const d = arDiag(key);
-      const ago = (ts) => ts ? `${Math.round((Date.now() - ts) / 1000)} san əvvəl` : '—';
-      txt += `📱 +${phone}\n  Bağlantı: ${e ? '🟢' : '🔴'} | Handler: ${e?.handler ? '✅' : '❌'} | Premium: ${e?.isPremium ? 'Bəli' : 'Xeyr'}\n  Gələn hadisə: ${d.events} (son: ${ago(d.lastEventAt)})\n  Cavab: ${d.replies} (son: ${ago(d.lastReplyAt)})\n  Yoxlama: ${d.polls}\n  Son atlama: ${d.lastSkip || '—'}\n  Son xəta: ${d.lastError || '—'}\n\n`;
+      txt += t('diag_acc', lang, {
+        phone, conn: e ? '🟢' : '🔴', h: e?.handler ? '✅' : '❌', p: e?.isPremium ? t('word_yes', lang) : t('word_no', lang),
+        ev: d.events, evAgo: ago(d.lastEventAt), rep: d.replies, repAgo: ago(d.lastReplyAt), polls: d.polls,
+        skip: d.lastSkip || '—', error: d.lastError || '—'
+      });
     }
-    await sendOrUpdate(chatId, txt, { reply_markup: { inline_keyboard: [[{ text: '🔄 Yenilə', callback_data: 'ar_diag' }], [{ text: t('back_btn', lang), callback_data: 'auto_reply_menu' }]] } });
+    await sendOrUpdate(chatId, txt, { reply_markup: { inline_keyboard: [[{ text: t('refresh_btn', lang), callback_data: 'ar_diag' }], [{ text: t('back_btn', lang), callback_data: 'auto_reply_menu' }]] } });
     return;
   }
   if (data === 'auto_reply_set') {
@@ -1588,18 +1300,30 @@ async function onCallback(query) {
     return;
   }
   if (data === 'auto_reply_enable') {
-    await setDB(`users/${chatId}/autoReplyEnabled`, true);
+    // YALNIZ avtocavabı açır. Qruplara mesaj göndərməyə toxunmur.
     const userData = await getDB(`users/${chatId}`) || {};
-    if (userData.accounts && userData.autoReplyMessage) {
-      for (const phone in userData.accounts) {
-        ensureAutoReplyClient(chatId, phone, userData.accounts[phone], { ...userData, autoReplyEnabled: true });
-      }
+    if (!userData.autoReplyMessage) {
+      toast(chatId, t('ar_need_text', lang), 4000);
+      await onCallback({ message: query.message, data: 'auto_reply_menu', id: query.id, from: query.from, internal: true });
+      return;
+    }
+    if (!userData.accounts || Object.keys(userData.accounts).length === 0) {
+      toast(chatId, t('ar_no_accounts', lang), 4000);
+      await onCallback({ message: query.message, data: 'auto_reply_menu', id: query.id, from: query.from, internal: true });
+      return;
+    }
+    await setDB(`users/${chatId}/autoReplyEnabled`, true);
+    delete global.arCfgCache[chatId];
+    for (const phone in userData.accounts) {
+      ensureAutoReplyClient(chatId, phone, userData.accounts[phone], { ...userData, autoReplyEnabled: true });
     }
     await sendOrUpdate(chatId, t('auto_reply_enabled', lang), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } });
     return;
   }
   if (data === 'auto_reply_disable') {
+    // YALNIZ avtocavabı söndürür. Göndərmə davam edir.
     await setDB(`users/${chatId}/autoReplyEnabled`, false);
+    delete global.arCfgCache[chatId];
     const userData = await getDB(`users/${chatId}`) || {};
     if (userData.accounts) for (const phone in userData.accounts) stopAutoReplyClient(chatId, phone);
     await sendOrUpdate(chatId, t('auto_reply_disabled', lang), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } });
@@ -1607,34 +1331,35 @@ async function onCallback(query) {
   }
 
   if (data === 'start_full_bot') {
+    // TAM BOT = həm qruplara göndərmə, həm də avtocavab (ikisini birlikdə açır/bağlayır)
     const userData = await getDB(`users/${chatId}`) || {};
-    const isCurrentlyActive = userData.fullBotActive || false;
-    const newState = !isCurrentlyActive;
-    if (!newState) requestAbortAll(chatId, userData.accounts);
-    await setDB(`users/${chatId}/fullBotActive`, newState);
-    await setDB(`users/${chatId}/autoReplyEnabled`, newState);
-    if (userData.accounts) {
-      for (const phone in userData.accounts) {
-        if (newState) {
-          clearAbort(chatId, phone);
-          await activateAccount(chatId, phone);
-          if (userData.autoReplyMessage) {
-            ensureAutoReplyClient(chatId, phone, userData.accounts[phone], { ...userData, autoReplyEnabled: true });
-          }
-        } else {
-          requestAbort(chatId, phone);
-          await setDB(`users/${chatId}/accounts/${phone}/status`, 'STOPPED');
-          stopAutoReplyClient(chatId, phone);
-        }
+    const accounts = userData.accounts || {};
+    const phones = Object.keys(accounts);
+    const newState = !userData.fullBotActive;
+    if (newState) {
+      const lic = userData.activeLicense ? await getDB(`licenses/${userData.activeLicense}`) : null;
+      if (!isLicenseCurrentlyValid(lic)) { toast(chatId, t('blocked_lic', lang), 5000); await showMainMenu(chatId); return; }
+      if (phones.length === 0) { toast(chatId, t('no_numbers', lang), 5000); await showMainMenu(chatId); return; }
+      await Promise.all([setDB(`users/${chatId}/fullBotActive`, true), setDB(`users/${chatId}/autoReplyEnabled`, true)]);
+      delete global.arCfgCache[chatId];
+      await Promise.all(phones.map(phone => activateAccount(chatId, phone)));
+      if (userData.autoReplyMessage) {
+        for (const phone of phones) ensureAutoReplyClient(chatId, phone, accounts[phone], { ...userData, autoReplyEnabled: true });
       }
+    } else {
+      requestAbortAll(chatId, accounts);
+      await Promise.all([setDB(`users/${chatId}/fullBotActive`, false), setDB(`users/${chatId}/autoReplyEnabled`, false)]);
+      delete global.arCfgCache[chatId];
+      await Promise.all(phones.map(phone => setDB(`users/${chatId}/accounts/${phone}/status`, 'STOPPED')));
+      for (const phone of phones) stopAutoReplyClient(chatId, phone);
     }
-    const msgText = newState ? '🚀 Tam bot başladıldı!' : '⏹ Tam bot dayandırıldı.';
-    bot.sendMessage(chatId, msgText).then(m => setTimeout(() => bot.deleteMessage(chatId, m.message_id).catch(() => {}), 5000));
+    toast(chatId, newState ? t('full_started', lang) : t('full_stopped', lang), 5000);
     await showMainMenu(chatId);
     return;
   }
 
   if (data.startsWith('toggle_')) {
+    // YALNIZ bu nömrənin qruplara göndərməsini açır/bağlayır. Avtocavaba toxunmur.
     const phone = data.replace('toggle_', '');
     const acc = await getDB(`users/${chatId}/accounts/${phone}`);
     if (acc) {
@@ -1643,31 +1368,18 @@ async function onCallback(query) {
         requestAbort(chatId, phone);
         await setDB(`users/${chatId}/accounts/${phone}/status`, 'STOPPED');
       } else {
-        clearAbort(chatId, phone);
+        const code = await getDB(`users/${chatId}/activeLicense`);
+        const lic = code ? await getDB(`licenses/${code}`) : null;
+        if (!isLicenseCurrentlyValid(lic)) { toast(chatId, t('blocked_lic', lang), 5000); return; }
         await activateAccount(chatId, phone);
-        const userData = await getUserFields(chatId, ['autoReplyEnabled', 'autoReplyMessage']);
-        if (userData.autoReplyEnabled && userData.autoReplyMessage) ensureAutoReplyClient(chatId, phone, acc, userData);
       }
-      const msg = newStatus === 'STOPPED' ? t('stop_single', lang, { phone }) : t('resume_single', lang, { phone });
-      bot.sendMessage(chatId, msg).then(m => setTimeout(() => bot.deleteMessage(chatId, m.message_id).catch(() => {}), 5000));
+      toast(chatId, newStatus === 'STOPPED' ? t('stop_single', lang, { phone }) : t('resume_single', lang, { phone }), 4000);
       await onCallback({ message: query.message, data: 'manage_numbers', id: query.id, from: query.from, internal: true });
     }
     return;
   }
 
-  if (data === 'otp_resend') {
-    const sess = userSessions[chatId];
-    if (!sess || !sess.client) { await sendOrUpdate(chatId, t('sess_lost', lang), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } }); return; }
-    try {
-      const r = await withTimeout(sess.client.invoke(new Api.auth.ResendCode({ phoneNumber: sess.phone, phoneCodeHash: sess.phoneCodeHash })), 30000, 'ResendCode');
-      sess.phoneCodeHash = r.phoneCodeHash;
-      const where = otpWhereText(r.type && r.type.className, false);
-      await sendOrUpdate(chatId, `🔄 Kod yenidən göndərildi.\n${where}\n\n${t('otp_info', lang)}`, { reply_markup: otpKeyboard(lang) });
-    } catch (e) {
-      await sendOrUpdate(chatId, friendlyAuthError(e) || (t('err', lang) + (e.errorMessage || e.message)), { reply_markup: otpKeyboard(lang) });
-    }
-    return;
-  }
+  if (data === 'otp_resend') { await resendOtp(chatId, lang); return; }
 
   if (data.startsWith('delete_')) {
     const phone = data.replace('delete_', '');
@@ -1708,9 +1420,8 @@ async function onCallback(query) {
     const phone = await getDB(`users/${chatId}/currentPhoneSetup`);
     if (phone) {
       await setDB(`users/${chatId}/accounts/${phone}/messageSource`, { type: 'saved' });
-      await setDB(`users/${chatId}/state`, 'AWAITING_INTERVAL');
-      const kb = { inline_keyboard: [[{ text: t('cancel_btn', lang), callback_data: 'cancel_operation' }]] };
-      await sendOrUpdate(chatId, t('ask_interval', lang), { reply_markup: kb });
+      toast(chatId, t('source_set_saved', lang), 3000);
+      await afterSourceChosen(chatId, phone, lang);
     }
     return;
   }
@@ -1796,12 +1507,12 @@ async function onCallback(query) {
     const acc = await getDB(`users/${chatId}/accounts/${phone}`);
     if (!acc) { await sendOrUpdate(chatId, t('no_numbers', lang), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } }); return; }
     const groups = acc.targetGroups || [];
-    let msg = `📱 *+${phone}* üçün hədəf qruplar:\n\n`;
+    let msg = t('groups_title', lang, { phone });
     const kb = [];
     if (groups.length === 0) msg += t('no_groups', lang);
     else {
       const displayGroups = groups.slice(0, 90);
-      if (groups.length > 90) msg += `⚠️ Yalnız ilk 90 göstərilir.\n\n`;
+      if (groups.length > 90) msg += t('groups_limit_note', lang);
       displayGroups.forEach((g, i) => {
         let display = g;
         if (g.startsWith('chat:')) { const parts = g.split(' - '); display = parts.length > 1 ? parts.slice(1).join(' - ') : parts[0]; }
@@ -1834,6 +1545,7 @@ async function onCallback(query) {
   if (data.startsWith('addgroup_')) {
     const phone = data.replace('addgroup_', '');
     await setDB(`users/${chatId}/state`, 'AWAITING_GROUP');
+    await setDB(`users/${chatId}/setupMode`, 'edit');
     await setDB(`users/${chatId}/currentPhoneSetup`, phone);
     const kb = { inline_keyboard: [[{ text: t('cancel_btn', lang), callback_data: 'cancel_operation' }]] };
     await sendOrUpdate(chatId, t('send_group', lang), { parse_mode: 'Markdown', reply_markup: kb });
@@ -1857,14 +1569,14 @@ async function onCallback(query) {
     const acc = await getDB(`users/${chatId}/accounts/${phone}`);
     if (!acc) { await sendOrUpdate(chatId, t('no_numbers', lang), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } }); return; }
     const src = acc.messageSource;
-    let msg = `📥 *+${phone}* mesaj mənbəyi:\n\n`;
-    if (!src || src.type === 'saved') msg += '💾 Yadda saxlanmış mesajlar';
-    else if (src.type === 'library') msg += `📚 Kitabxana: ${src.name || src.sourceId}`;
-    else msg += `🔗 Xüsusi: ${src.target}`;
+    let msg = t('source_title', lang, { phone });
+    if (!src || src.type === 'saved') msg += t('src_full_saved', lang);
+    else if (src.type === 'library') msg += t('src_full_library', lang, { name: escapeMarkdown(src.name || src.sourceId) });
+    else msg += t('src_full_custom', lang, { target: escapeMarkdown(src.target) });
     const fm = acc.forwardMode || 'auto';
-    msg += `\n\n🔁 Forward rejimi: ${fm === 'keep' ? 'Başlıqlı (premium emoji 100% qalır)' : fm === 'hide' ? 'Başlıqsız' : 'Avto'}`;
+    msg += t('fmode_label', lang, { mode: t(fm === 'keep' ? 'fmode_keep' : fm === 'hide' ? 'fmode_hide' : 'fmode_auto', lang) });
     const kb = [
-      [{ text: '🔁 Forward rejimini dəyiş', callback_data: `fmode_${phone}` }],
+      [{ text: t('fmode_btn', lang), callback_data: `fmode_${phone}` }],
       [{ text: t('del_source_btn', lang), callback_data: `delsource_${phone}` }],
       [{ text: t('change_source_btn', lang), callback_data: `changesource_${phone}` }],
       [{ text: t('back_btn', lang), callback_data: 'manage_numbers' }],
@@ -1883,6 +1595,7 @@ async function onCallback(query) {
   if (data.startsWith('changesource_')) {
     const phone = data.replace('changesource_', '');
     await setDB(`users/${chatId}/currentPhoneSetup`, phone);
+    await setDB(`users/${chatId}/setupMode`, 'edit');
     await setDB(`users/${chatId}/state`, 'AWAITING_SOURCE');
     const kb = {
       inline_keyboard: [
@@ -1921,6 +1634,13 @@ async function onCallback(query) {
     return;
   }
   if (data === 'finish_groups') {
+    const setupMode = await getDB(`users/${chatId}/setupMode`);
+    if (setupMode !== 'new') {
+      const ph = await getDB(`users/${chatId}/currentPhoneSetup`);
+      await setDB(`users/${chatId}/state`, 'IDLE');
+      await onCallback({ message: query.message, data: `groups_${ph}`, id: query.id, from: query.from, internal: true });
+      return;
+    }
     await setDB(`users/${chatId}/state`, 'AWAITING_SOURCE');
     const kb = {
       inline_keyboard: [
@@ -1969,23 +1689,651 @@ async function sendScanPage(chatId) {
 // ============ NÖMRƏ TƏSDİQİ (OTP) ============
 function normalizePhone(raw) { return String(raw || '').trim().replace(/[\s\-()]/g, ''); }
 function tgErrCode(e) { return String((e && (e.errorMessage || e.message)) || e || '').toUpperCase(); }
-function friendlyAuthError(e) {
+function friendlyAuthError(e, lang = 'az') {
   const m = tgErrCode(e);
-  if (/PHONE_NUMBER_INVALID/.test(m)) return '❌ Nömrə yanlışdır. Ölkə kodu ilə yazın (məs: +994501234567).';
-  if (/PHONE_NUMBER_BANNED/.test(m)) return '❌ Bu nömrə Telegram tərəfindən bloklanıb.';
+  if (/PHONE_NUMBER_INVALID/.test(m)) return t('e_phone_invalid', lang);
+  if (/PHONE_NUMBER_BANNED/.test(m)) return t('e_phone_banned', lang);
   if (/PHONE_NUMBER_FLOOD|FLOOD/.test(m)) {
-    const sec = (m.match(/(\d+)/) || [])[1];
-    return '⏳ Çox cəhd edildi. ' + (sec ? `${Math.ceil(sec / 60)} dəqiqə` : 'Bir az') + ' sonra yenidən cəhd edin.';
+    const sec = parseInt((m.match(/(\d+)/) || [])[1]);
+    const wait = sec ? t('wait_min', lang, { n: Math.max(1, Math.ceil(sec / 60)) }) : t('wait_short', lang);
+    return t('e_flood_wait', lang, { wait });
   }
-  if (/PHONE_CODE_INVALID/.test(m)) return '❌ Kod səhvdir. Yenidən yazın və ya "Kodu yenidən göndər" basın.';
-  if (/PHONE_CODE_EXPIRED/.test(m)) return '⌛ Kodun vaxtı bitib. "Kodu yenidən göndər" düyməsini basın.';
-  if (/SEND_CODE_UNAVAILABLE/.test(m)) return '⚠️ Başqa göndərmə üsulu qalmayıb. 1-2 dəqiqə gözləyib yenidən cəhd edin.';
-  if (/PASSWORD_HASH_INVALID/.test(m)) return '❌ Parol səhvdir. Yenidən yazın.';
+  if (/PHONE_CODE_INVALID|PHONE_CODE_EMPTY/.test(m)) return t('e_code_invalid', lang);
+  if (/PHONE_CODE_EXPIRED/.test(m)) return t('e_code_expired', lang);
+  if (/SEND_CODE_UNAVAILABLE/.test(m)) return t('e_send_unavail', lang);
+  if (/PASSWORD_HASH_INVALID/.test(m)) return t('e_pass_invalid', lang);
+  if (/PHONE_NOT_REGISTERED/.test(m)) return t('e_no_signup', lang);
   return null;
 }
-function otpWhereText(sentType, viaApp) {
+function otpWhereText(sentType, lang = 'az') {
   const cn = String(sentType || '');
-  if (viaApp || /App/.test(cn)) return '📲 Kod Telegram tətbiqinə göndərildi: bu nömrənin açıq olduğu Telegram-da "Telegram" (rəsmi, 777000) söhbətinə baxın. (iPhone-da kod həmişə tətbiqə gəlir.)';
-  if (/Sms/.test(cn)) return '💬 Kod SMS ilə göndərildi.';
-  if (/Call|Flash/.test(cn)) return '📞 Kod zəng ilə veriləcək.';
-  return '📩 Kod göndərildi: Telegram tətbiqində "Tel
+  if (/App/.test(cn)) return t('otp_where_app', lang);
+  if (/Sms/.test(cn)) return t('otp_where_sms', lang);
+  if (/Call|Flash/.test(cn)) return t('otp_where_call', lang);
+  return t('otp_where_other', lang);
+}
+function otpKeyboard(lang) {
+  return { inline_keyboard: [
+    [{ text: t('btn_resend', lang), callback_data: 'otp_resend' }],
+    [{ text: t('cancel_btn', lang), callback_data: 'cancel_operation' }]
+  ] };
+}
+function cancelKb(lang) { return { inline_keyboard: [[{ text: t('cancel_btn', lang), callback_data: 'cancel_operation' }]] }; }
+function backKb(lang) { return { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] }; }
+
+function withTimeout(promise, ms, label = 'Əməliyyat') {
+  let timer;
+  const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(`${label} timeout (${ms}ms)`)), ms); });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const LOCALES = { az: 'az-AZ', tr: 'tr-TR', en: 'en-GB', ru: 'ru-RU' };
+function localeOf(lang) { return LOCALES[lang] || 'az-AZ'; }
+function getIntervalSec(acc) {
+  const s = parseInt(acc && acc.intervalSeconds);
+  if (s > 0) return s;
+  const m = parseFloat(acc && acc.intervalMinutes);
+  if (m > 0) return Math.round(m * 60);
+  return 120;
+}
+function toast(chatId, text, ms = 4000) {
+  bot.sendMessage(chatId, text).then(m => setTimeout(() => bot.deleteMessage(chatId, m.message_id).catch(() => {}), ms)).catch(() => {});
+}
+async function getSetting(name, def) {
+  const c = global.settingsCache = global.settingsCache || {};
+  const hit = c[name];
+  if (hit && Date.now() - hit.at < 60000) return hit.v;
+  const v = await getDB(`settings/${name}`);
+  c[name] = { at: Date.now(), v: v == null ? def : v };
+  return c[name].v;
+}
+
+// Telegram kodu: əvvəl tətbiqə gedir; SMS üçün "ResendCode" lazımdır (aşağıdakı düymə)
+async function sendCodeRaw(client, phoneNumber) {
+  try {
+    return await withTimeout(client.invoke(new Api.auth.SendCode({
+      phoneNumber, apiId: API_ID, apiHash: API_HASH,
+      settings: new Api.CodeSettings({ allowFlashcall: false, currentNumber: false, allowAppHash: false })
+    })), 30000, 'SendCode');
+  } catch (e) {
+    if (!/MIGRATE/i.test(tgErrCode(e))) throw e;
+    // DC dəyişikliyi: kitabxananın öz metodu yenidən qoşulmanı idarə edir
+    const r = await withTimeout(client.sendCode({ apiId: API_ID, apiHash: API_HASH }, phoneNumber), 40000, 'SendCode');
+    return { phoneCodeHash: r.phoneCodeHash, type: { className: r.isCodeViaApp ? 'auth.SentCodeTypeApp' : 'auth.SentCodeTypeSms' } };
+  }
+}
+
+async function startOtp(chatId, rawPhone, lang) {
+  const phoneNumber = normalizePhone(rawPhone);
+  if (!phoneNumber.startsWith('+')) { await sendOrUpdate(chatId, t('phone_format', lang), { reply_markup: cancelKb(lang) }); return; }
+  if (!/^\+\d{7,15}$/.test(phoneNumber)) { await sendOrUpdate(chatId, t('e_phone_invalid', lang), { reply_markup: cancelKb(lang) }); return; }
+  const phoneKey = phoneNumber.slice(1);
+  if (await getDB(`users/${chatId}/accounts/${phoneKey}`)) { await sendOrUpdate(chatId, t('phone_duplicate', lang), { reply_markup: cancelKb(lang) }); return; }
+
+  await sendOrUpdate(chatId, t('otp_sent', lang), { reply_markup: cancelKb(lang) });
+  cleanupSession(chatId);
+  const client = new TelegramClient(new StringSession(''), API_ID, API_HASH, {
+    connectionRetries: 3, deviceModel: 'Samsung Galaxy S23', systemVersion: 'Android 13',
+    appVersion: '10.14.5', langCode: 'en', systemLangCode: 'en-US'
+  });
+  try {
+    await withTimeout(client.connect(), 30000, 'Connect');
+    const r = await sendCodeRaw(client, phoneNumber);
+    if (!r || !r.phoneCodeHash) throw new Error('SEND_CODE_UNAVAILABLE');
+    userSessions[chatId] = { client, phone: phoneNumber, phoneKey, phoneCodeHash: r.phoneCodeHash };
+    await setDB(`users/${chatId}/state`, 'AWAITING_OTP');
+    const where = otpWhereText(r.type && r.type.className, lang);
+    await sendOrUpdate(chatId, `${where}\n\n${t('otp_info', lang)}\n${t('otp_note', lang)}`, { reply_markup: otpKeyboard(lang) });
+  } catch (e) {
+    try { await client.disconnect(); } catch (er) {}
+    console.error('SendCode xətası:', e.message);
+    await setDB(`users/${chatId}/state`, 'AWAITING_PHONE');
+    await sendOrUpdate(chatId, friendlyAuthError(e, lang) || (t('err', lang) + (e.errorMessage || e.message)), { reply_markup: cancelKb(lang) });
+  }
+}
+
+async function resendOtp(chatId, lang) {
+  const sess = userSessions[chatId];
+  if (!sess || !sess.client || !sess.phoneCodeHash) { await sendOrUpdate(chatId, t('sess_lost', lang), { reply_markup: backKb(lang) }); return; }
+  try {
+    const r = await withTimeout(sess.client.invoke(new Api.auth.ResendCode({ phoneNumber: sess.phone, phoneCodeHash: sess.phoneCodeHash })), 30000, 'ResendCode');
+    sess.phoneCodeHash = r.phoneCodeHash;
+    await setDB(`users/${chatId}/state`, 'AWAITING_OTP');
+    await sendOrUpdate(chatId, `${t('otp_resent', lang)}\n${otpWhereText(r.type && r.type.className, lang)}\n\n${t('otp_info', lang)}`, { reply_markup: otpKeyboard(lang) });
+  } catch (e) {
+    await sendOrUpdate(chatId, friendlyAuthError(e, lang) || (t('err', lang) + (e.errorMessage || e.message)), { reply_markup: otpKeyboard(lang) });
+  }
+}
+
+async function finishLogin(chatId, lang, from) {
+  const sess = userSessions[chatId];
+  const sessionStr = sess.client.session.save();
+  const phoneKey = sess.phoneKey;
+  await setDB(`users/${chatId}/accounts/${phoneKey}`, {
+    telegramSession: sessionStr, status: 'STOPPED', targetGroups: [], intervalSeconds: 120,
+    messageSource: { type: 'saved' }, forwardMode: 'auto', addedAt: Date.now()
+  });
+  const licCode = await getDB(`users/${chatId}/activeLicense`);
+  if (licCode) {
+    await setDB(`licenses/${licCode}/registeredPhones/${phoneKey}`, Date.now());
+    syncLicenseUserInfo(chatId, licCode, from).catch(() => {});
+  }
+  cleanupSession(chatId);
+  await setDB(`users/${chatId}/currentPhoneSetup`, phoneKey);
+  await setDB(`users/${chatId}/setupMode`, 'new');
+  await setDB(`users/${chatId}/state`, 'AWAITING_GROUP');
+  await sendOrUpdate(chatId, t('login_success', lang, { phone: '+' + phoneKey }), { reply_markup: cancelKb(lang) });
+}
+
+async function handleOtpInput(chatId, text, lang, msg) {
+  const sess = userSessions[chatId];
+  if (!sess || !sess.client || !sess.phoneCodeHash) { await setDB(`users/${chatId}/state`, 'IDLE'); await sendOrUpdate(chatId, t('sess_lost', lang), { reply_markup: backKb(lang) }); return; }
+  const code = String(text || '').replace(/\D/g, '');
+  if (code.length < 4 || code.length > 8) { await sendOrUpdate(chatId, `${t('e_code_invalid', lang)}\n\n${t('otp_info', lang)}`, { reply_markup: otpKeyboard(lang) }); return; }
+  try {
+    const res = await withTimeout(sess.client.invoke(new Api.auth.SignIn({ phoneNumber: sess.phone, phoneCodeHash: sess.phoneCodeHash, phoneCode: code })), 30000, 'SignIn');
+    if (res && /SignUpRequired/.test(res.className || '')) throw new Error('PHONE_NOT_REGISTERED');
+    await finishLogin(chatId, lang, msg.from);
+  } catch (e) {
+    const m = tgErrCode(e);
+    if (/SESSION_PASSWORD_NEEDED/.test(m)) {
+      await setDB(`users/${chatId}/state`, 'AWAITING_2FA');
+      await sendOrUpdate(chatId, t('ask_2fa', lang), { reply_markup: cancelKb(lang) });
+      return;
+    }
+    if (/PHONE_NOT_REGISTERED/.test(m)) {
+      cleanupSession(chatId); await setDB(`users/${chatId}/state`, 'IDLE');
+      await sendOrUpdate(chatId, t('e_no_signup', lang), { reply_markup: backKb(lang) });
+      return;
+    }
+    console.error('SignIn xətası:', e.message);
+    await sendOrUpdate(chatId, friendlyAuthError(e, lang) || (t('otp_err', lang) + (e.errorMessage || e.message)), { reply_markup: otpKeyboard(lang) });
+  }
+}
+
+async function handle2faInput(chatId, text, lang, msg) {
+  const sess = userSessions[chatId];
+  if (!sess || !sess.client) { await setDB(`users/${chatId}/state`, 'IDLE'); await sendOrUpdate(chatId, t('sess_lost', lang), { reply_markup: backKb(lang) }); return; }
+  try {
+    const { computeCheck } = require('telegram/Password');
+    const pwd = await withTimeout(sess.client.invoke(new Api.account.GetPassword()), 20000, 'GetPassword');
+    const check = await computeCheck(pwd, String(text));
+    await withTimeout(sess.client.invoke(new Api.auth.CheckPassword({ password: check })), 30000, 'CheckPassword');
+    await finishLogin(chatId, lang, msg.from);
+  } catch (e) {
+    console.error('2FA xətası:', e.message);
+    await sendOrUpdate(chatId, friendlyAuthError(e, lang) || (t('err', lang) + (e.errorMessage || e.message)), { reply_markup: cancelKb(lang) });
+  }
+}
+
+// ============ QRUP / MƏNBƏ ÇÖZÜMÜ ============
+async function ensureDialogs(e, force = false) {
+  if (!force && e.dialogsList && Date.now() - e.dialogsAt < 10 * 60 * 1000) return;
+  try { e.dialogsList = await withTimeout(e.client.getDialogs({ limit: 500 }), 40000, 'Dialogs'); e.dialogsAt = Date.now(); }
+  catch (err) { console.log('getDialogs:', err.message); }
+}
+function findDialogById(e, idStr) {
+  const clean = String(idStr).replace(/^-100/, '').replace(/^-/, '');
+  return (e.dialogsList || []).find(d => String(d.entity && d.entity.id) === clean || String(d.id) === String(idStr));
+}
+// Hədəfi (qrup/kanal/bot) göndərmə üçün peer-ə çevirir
+async function resolveTarget(e, raw) {
+  const ck = `${e.chatId}_${e.phone}_${raw}`;
+  const hit = global.entityCache[ck];
+  if (hit && Date.now() - hit.at < 30 * 60 * 1000) return hit.v;
+  let s = String(raw).trim();
+  if (s.startsWith('chat:')) s = s.slice(5).split(' - ')[0].trim();
+  else if (!/^-?\d+$/.test(s)) s = await resolveEntity(e.client, s);
+  let peer = null;
+  if (/^-?\d+$/.test(String(s))) {
+    await ensureDialogs(e);
+    let d = findDialogById(e, s);
+    if (!d) { await ensureDialogs(e, true); d = findDialogById(e, s); }
+    if (d) peer = d.inputEntity || d.entity;
+    else peer = await e.client.getInputEntity(bigInt(String(s)));
+  } else {
+    peer = await e.client.getInputEntity(s);
+  }
+  if (!peer) throw new Error('CHAT_FORBIDDEN: hədəf tapılmadı');
+  global.entityCache[ck] = { at: Date.now(), v: peer };
+  return peer;
+}
+// İstifadəçinin yazdığı @ad / linki yoxlayıb bazada saxlanacaq formata salır
+async function describeEntity(e, raw) {
+  const r = await resolveEntity(e.client, String(raw).trim());
+  if (!r) return null;
+  let ent = null;
+  if (/^-?\d+$/.test(String(r))) {
+    await ensureDialogs(e, true);
+    const d = findDialogById(e, r);
+    ent = d && d.entity;
+  } else {
+    ent = await e.client.getEntity(r);
+  }
+  if (!ent) return null;
+  try { // açıq kanal/qrupa daxil ol (üzv deyilsə)
+    if (ent.className === 'Channel' && ent.left) await e.client.invoke(new Api.channels.JoinChannel({ channel: ent }));
+  } catch (er) {}
+  if (ent.username) return `@${ent.username}`;
+  const title = ent.title || [ent.firstName, ent.lastName].filter(Boolean).join(' ');
+  if (!title) return null;
+  return `chat:${ent.id} - ${title}`;
+}
+
+async function withAccountClient(chatId, phone, fn) {
+  const acc = await getDB(`users/${chatId}/accounts/${phone}`);
+  if (!acc || !acc.telegramSession) return { error: 'no_acc' };
+  const key = accTaskKey(chatId, phone);
+  const e = await getSharedClient(key, acc.telegramSession);
+  e.chatId = chatId; e.phone = phone;
+  try { return { value: await fn(e, acc) }; }
+  finally { releaseSharedClient(key).catch(() => {}); }
+}
+
+// ============ MESAJ HANDLER (state-ə görə) ============
+bot.on('message', (msg) => { handleMessage(msg).catch(e => console.error('Mesaj xətası:', e && e.message)); });
+
+async function handleMessage(msg) {
+  if (!msg.chat || msg.chat.type !== 'private') return;
+  const chatId = msg.chat.id;
+  const text = typeof msg.text === 'string' ? msg.text : null;
+  if (text && text.startsWith('/')) return;
+  const [state, lang] = await Promise.all([getDB(`users/${chatId}/state`), getLang(chatId)]);
+  if (!state || state === 'IDLE' || state === 'START') return;
+  const cleanUserMsg = () => bot.deleteMessage(chatId, msg.message_id).catch(() => {});
+
+  switch (state) {
+    case 'AWAITING_LICENSE': {
+      cleanUserMsg();
+      if (!text) return;
+      await handleLicenseInput(chatId, text.trim().toUpperCase(), lang, msg.from);
+      return;
+    }
+    case 'AWAITING_PHONE': { cleanUserMsg(); if (text) await startOtp(chatId, text, lang); return; }
+    case 'AWAITING_OTP': { cleanUserMsg(); if (text) await handleOtpInput(chatId, text, lang, msg); return; }
+    case 'AWAITING_2FA': { cleanUserMsg(); if (text) await handle2faInput(chatId, text, lang, msg); return; }
+    case 'AWAITING_GROUP': { cleanUserMsg(); if (text) await handleGroupInput(chatId, text, lang); return; }
+    case 'AWAITING_CUSTOM_SOURCE': { cleanUserMsg(); if (text) await handleCustomSource(chatId, text, lang); return; }
+    case 'AWAITING_INTERVAL':
+    case 'AWAITING_CHANGE_INTERVAL': { cleanUserMsg(); if (text) await handleIntervalInput(chatId, text, lang, state); return; }
+    case 'AWAITING_AUTO_REPLY': { cleanUserMsg(); if (text) await handleAutoReplyInput(chatId, text, msg.entities, lang); return; }
+    case 'AWAITING_LIB_NAME': {
+      cleanUserMsg();
+      const name = (text || '').trim().slice(0, 40);
+      if (!name) { await sendOrUpdate(chatId, t('lib_bad_name', lang), { reply_markup: cancelKb(lang) }); return; }
+      await setDB(`users/${chatId}/libDraftName`, name);
+      await setDB(`users/${chatId}/state`, 'AWAITING_LIB_CONTENT');
+      await sendOrUpdate(chatId, t('lib_new_content', lang), { reply_markup: cancelKb(lang) });
+      return;
+    }
+    case 'AWAITING_LIB_CONTENT': { cleanUserMsg(); await handleLibContent(chatId, msg, lang); return; }
+    default: return;
+  }
+}
+
+async function handleLicenseInput(chatId, code, lang, from) {
+  if (!/^[A-Z0-9][A-Z0-9_\-]{3,39}$/.test(code)) { await sendOrUpdate(chatId, t('invalid_lic', lang), { reply_markup: cancelKb(lang) }); return; }
+  const lic = await getDB(`licenses/${code}`);
+  if (!lic) { await sendOrUpdate(chatId, t('not_found_lic', lang), { reply_markup: cancelKb(lang) }); return; }
+  if (lic.usedBy && String(lic.usedBy) !== String(chatId)) { await sendOrUpdate(chatId, t('used_lic', lang), { reply_markup: cancelKb(lang) }); return; }
+  if (lic.frozen === true) { await sendOrUpdate(chatId, t('lic_frozen_msg', lang), { reply_markup: backKb(lang) }); return; }
+  if (!isLicenseCurrentlyValid(lic)) { await sendOrUpdate(chatId, t('blocked_lic', lang), { reply_markup: cancelKb(lang) }); return; }
+  const upd = { usedBy: String(chatId), activatedAt: lic.activatedAt || Date.now() };
+  if (!getLicenseExpiryMs(lic) && lic.durationDays) upd.expireTimestamp = Date.now() + parseInt(lic.durationDays) * 86400000;
+  await updateDB(`licenses/${code}`, upd);
+  await setDB(`users/${chatId}/activeLicense`, code);
+  await setDB(`users/${chatId}/state`, 'IDLE');
+  global.licAll.at = 0;
+  delete global.expiredNotified[chatId]; delete global.frozenNotified[chatId];
+  syncLicenseUserInfo(chatId, code, from).catch(() => {});
+  toast(chatId, t('success_lic', lang), 4000);
+  await showMainMenu(chatId);
+}
+
+async function handleGroupInput(chatId, text, lang) {
+  const phone = await getDB(`users/${chatId}/currentPhoneSetup`);
+  if (!phone) { await sendOrUpdate(chatId, t('sess_lost', lang), { reply_markup: backKb(lang) }); return; }
+  await sendOrUpdate(chatId, t('group_checking', lang), { reply_markup: cancelKb(lang) });
+  const items = String(text).split(/[\s,]+/).filter(Boolean).slice(0, 20);
+  let res;
+  try {
+    res = await withAccountClient(chatId, phone, async (e) => {
+      const found = [];
+      for (const raw of items) {
+        try { const g = await describeEntity(e, raw); if (g) found.push(g); }
+        catch (err) { console.log('Qrup yoxlama:', raw, err.message); }
+      }
+      return found;
+    });
+  } catch (err) { res = { error: err.message }; }
+  const found = (res && res.value) || [];
+  if (!found.length) { await sendOrUpdate(chatId, t('group_invalid', lang), { reply_markup: cancelKb(lang) }); return; }
+  const existing = (await getDB(`users/${chatId}/accounts/${phone}/targetGroups`)) || [];
+  const merged = [...new Set([...existing, ...found])];
+  await setDB(`users/${chatId}/accounts/${phone}/targetGroups`, merged);
+  const kb = { inline_keyboard: [
+    [{ text: t('add_more', lang), callback_data: 'add_more_group' }],
+    [{ text: t('finish_btn', lang), callback_data: 'finish_groups' }]
+  ] };
+  await sendOrUpdate(chatId, t('group_added', lang, { count: merged.length }), { reply_markup: kb });
+}
+
+async function handleCustomSource(chatId, text, lang) {
+  const phone = await getDB(`users/${chatId}/currentPhoneSetup`);
+  if (!phone) { await sendOrUpdate(chatId, t('sess_lost', lang), { reply_markup: backKb(lang) }); return; }
+  await sendOrUpdate(chatId, t('group_checking', lang), { reply_markup: cancelKb(lang) });
+  let stored = null;
+  try { const r = await withAccountClient(chatId, phone, (e) => describeEntity(e, text.trim())); stored = r && r.value; }
+  catch (err) { console.log('Mənbə yoxlama:', err.message); }
+  if (!stored) { await sendOrUpdate(chatId, t('invalid_source', lang), { reply_markup: cancelKb(lang) }); return; }
+  await setDB(`users/${chatId}/accounts/${phone}/messageSource`, { type: 'custom', target: stored });
+  toast(chatId, t('source_set_custom', lang, { target: stored }), 4000);
+  await afterSourceChosen(chatId, phone, lang);
+}
+
+// Mənbə seçildikdən sonra: yeni nömrə qurulumundadırsa interval, yoxsa mənbə menyusu
+async function afterSourceChosen(chatId, phone, lang) {
+  const mode = await getDB(`users/${chatId}/setupMode`);
+  if (mode === 'new') {
+    await setDB(`users/${chatId}/state`, 'AWAITING_INTERVAL');
+    await sendOrUpdate(chatId, t('ask_interval', lang), { reply_markup: cancelKb(lang) });
+  } else {
+    await setDB(`users/${chatId}/state`, 'IDLE');
+    await onCallback({ message: { chat: { id: chatId } }, data: `source_${phone}`, from: { id: chatId }, internal: true });
+  }
+}
+
+async function handleIntervalInput(chatId, text, lang, state) {
+  const sec = parseInt(String(text).replace(/\D/g, ''));
+  if (!sec || sec < 120 || sec > 300) { await sendOrUpdate(chatId, t('interval_err', lang), { reply_markup: cancelKb(lang) }); return; }
+  const isChange = state === 'AWAITING_CHANGE_INTERVAL';
+  const phone = await getDB(`users/${chatId}/${isChange ? 'changingIntervalPhone' : 'currentPhoneSetup'}`);
+  if (!phone) { await sendOrUpdate(chatId, t('sess_lost', lang), { reply_markup: backKb(lang) }); return; }
+  await setDB(`users/${chatId}/accounts/${phone}/intervalSeconds`, sec);
+  await setDB(`users/${chatId}/accounts/${phone}/intervalMinutes`, null);
+  await setDB(`users/${chatId}/state`, 'IDLE');
+  if (isChange) {
+    toast(chatId, t('interval_updated', lang, { sec }), 4000);
+    await onCallback({ message: { chat: { id: chatId } }, data: 'manage_numbers', from: { id: chatId }, internal: true });
+    return;
+  }
+  await setDB(`users/${chatId}/setupMode`, null);
+  const user = await getDB(`users/${chatId}`) || {};
+  if (user.fullBotActive) { // tam bot açıqdırsa yeni nömrə də avtomatik işə düşür
+    await activateAccount(chatId, phone);
+    if (user.autoReplyMessage && user.accounts && user.accounts[phone]) ensureAutoReplyClient(chatId, phone, user.accounts[phone], { ...user, autoReplyEnabled: true });
+  }
+  toast(chatId, t('setup_done', lang), 7000);
+  await showMainMenu(chatId);
+}
+
+async function handleAutoReplyInput(chatId, text, entities, lang) {
+  await setDB(`users/${chatId}/autoReplyMessage`, text);
+  await setDB(`users/${chatId}/autoReplyEntities`, Array.isArray(entities) && entities.length ? entities : null);
+  await setDB(`users/${chatId}/autoReplyEnabled`, true);
+  await setDB(`users/${chatId}/state`, 'IDLE');
+  delete global.arCfgCache[chatId];
+  const user = await getDB(`users/${chatId}`) || {};
+  for (const phone in (user.accounts || {})) ensureAutoReplyClient(chatId, phone, user.accounts[phone], { ...user, autoReplyEnabled: true });
+  await sendOrUpdate(chatId, t('auto_reply_set', lang), { reply_markup: backKb(lang) });
+}
+
+async function handleLibContent(chatId, msg, lang) {
+  const name = (await getDB(`users/${chatId}/libDraftName`)) || 'Source';
+  const src = { name, createdAt: Date.now() };
+  if (msg.text) { src.contentType = 'text'; src.text = msg.text; if (msg.entities) src.entities = msg.entities; }
+  else if (msg.photo && msg.photo.length) { src.contentType = 'photo'; src.fileId = msg.photo[msg.photo.length - 1].file_id; }
+  else if (msg.video) { src.contentType = 'video'; src.fileId = msg.video.file_id; src.fileName = msg.video.file_name || 'video.mp4'; }
+  else if (msg.animation) { src.contentType = 'video'; src.fileId = msg.animation.file_id; src.fileName = msg.animation.file_name || 'anim.mp4'; }
+  else if (msg.document) { src.contentType = 'document'; src.fileId = msg.document.file_id; src.fileName = msg.document.file_name || 'file.bin'; }
+  else { await sendOrUpdate(chatId, t('lib_bad_content', lang), { reply_markup: cancelKb(lang) }); return; }
+  if (src.contentType !== 'text') {
+    src.caption = msg.caption || '';
+    if (msg.caption_entities) src.entities = msg.caption_entities;
+  }
+  const id = `src_${Date.now()}_${Math.floor(Math.random() * 900000 + 100000)}`;
+  await setDB(`users/${chatId}/library/sources/${id}`, src);
+  await setDB(`users/${chatId}/libDraftName`, null);
+  await setDB(`users/${chatId}/state`, 'IDLE');
+  toast(chatId, t('lib_saved', lang, { name }), 4000);
+  await onCallback({ message: { chat: { id: chatId } }, data: 'library_menu', from: { id: chatId }, internal: true });
+}
+
+// ============ MESAJ GÖNDƏRMƏ (hesab başına ayrıca dövr) ============
+// Bu funksiya YALNIZ qruplara mesaj göndərməni idarə edir. Avtocavaba toxunmur.
+async function activateAccount(chatId, phone) {
+  clearAbort(chatId, phone);
+  await setDB(`users/${chatId}/accounts/${phone}/status`, 'ACTIVE');
+  startAccountRunner(chatId, phone);
+}
+function startAccountRunner(chatId, phone) {
+  const key = accTaskKey(chatId, phone);
+  if (global.runningAccounts.has(key)) return;
+  runAccountLoop(chatId, phone).catch(err => console.error('Runner xətası:', key, err.message));
+}
+function floodSeconds(err) {
+  if (err && typeof err.seconds === 'number') return err.seconds;
+  const m = String((err && (err.errorMessage || err.message)) || '').match(/(\d+)/);
+  return m ? parseInt(m[1]) : 60;
+}
+
+async function runAccountLoop(chatId, phone) {
+  const key = accTaskKey(chatId, phone);
+  if (global.runningAccounts.has(key)) return;
+  global.runningAccounts.add(key);
+  const aborted = () => isAborted(chatId, phone);
+  let tours = 0;
+  console.log(`Göndərmə başladı: ${key}`);
+  try {
+    outer: while (true) {
+      if (aborted()) break;
+      const user = await getDB(`users/${chatId}`);
+      const acc = user && user.accounts && user.accounts[phone];
+      if (!acc || acc.status !== 'ACTIVE' || !acc.telegramSession) break;
+      const lang = user.lang || 'az';
+
+      // Lisenziya yoxlaması
+      const lic = user.activeLicense ? await getLicense(user.activeLicense) : null;
+      if (!lic) { await setDB(`users/${chatId}/accounts/${phone}/status`, 'STOPPED'); break; }
+      if (isLicenseFrozen(lic)) { await frozenAndNotify(chatId, user); break; }
+      if (!isLicenseCurrentlyValid(lic)) { await expireAndNotify(chatId, user); break; }
+
+      const groups = (Array.isArray(acc.targetGroups) ? acc.targetGroups : []).filter(Boolean);
+      if (!groups.length) {
+        await setDB(`users/${chatId}/accounts/${phone}/status`, 'STOPPED');
+        notifyUser(chatId, t('run_no_groups', lang, { phone }));
+        break;
+      }
+      const toursBeforePause = Math.max(1, parseInt(await getSetting('toursBeforePause', DEFAULT_TOURS_BEFORE_PAUSE)) || DEFAULT_TOURS_BEFORE_PAUSE);
+      const pauseMinutes = Math.max(1, parseInt(await getSetting('pauseMinutes', DEFAULT_PAUSE_MINUTES)) || DEFAULT_PAUSE_MINUTES);
+
+      let e, sourceEntity = null, sourceIds = [], libSource = null;
+      const srcCfg = acc.messageSource || { type: 'saved' };
+      const mode = acc.forwardMode || 'auto';
+      try {
+        e = await getSharedClient(key, acc.telegramSession);
+        e.chatId = chatId; e.phone = phone;
+        await ensureDialogs(e);
+        if (srcCfg.type === 'library') {
+          libSource = await getDB(`users/${chatId}/library/sources/${srcCfg.sourceId}`);
+        } else {
+          sourceEntity = srcCfg.type === 'custom' ? await resolveTarget(e, srcCfg.target) : 'me';
+          sourceIds = await fetchSourceMessages(e.client, sourceEntity);
+        }
+      } catch (err) {
+        const kind = classifySendError(err);
+        if (kind === 'logout') {
+          await setDB(`users/${chatId}/accounts/${phone}/status`, 'STOPPED');
+          notifyUser(chatId, t('err_account_logout', lang, { phone, detail: err.errorMessage || err.message }));
+          break;
+        }
+        console.error(`Qoşulma/mənbə xətası ${key}:`, err.message);
+        if (shouldNotifyError(`conn_${key}`, 30 * 60 * 1000)) notifyUser(chatId, t('err_account_other', lang, { phone, detail: err.errorMessage || err.message }));
+        await killClient(key).catch(() => {});
+        if (!(await interruptibleSleep(60000, aborted))) break;
+        continue;
+      }
+      if ((srcCfg.type === 'library' && !libSource) || (srcCfg.type !== 'library' && !sourceIds.length)) {
+        if (shouldNotifyError(`nosrc_${key}`, 30 * 60 * 1000)) notifyUser(chatId, t('run_no_source', lang, { phone }));
+        if (!(await interruptibleSleep(60000, aborted))) break;
+        continue;
+      }
+
+      const intervalMs = getIntervalSec(acc) * 1000;
+      for (let i = 0; i < groups.length; i++) {
+        if (aborted()) break outer;
+        const status = await getDB(`users/${chatId}/accounts/${phone}/status`);
+        if (status !== 'ACTIVE') break outer;
+        const g = groups[i];
+        const ctype = libSource ? (libSource.contentType || 'text') : 'forward';
+        try {
+          const target = await resolveTarget(e, g);
+          const res = libSource
+            ? await sendLibrarySource(e.client, libSource, target)
+            : await sendSourceAsOriginal(e.client, sourceEntity, sourceIds, target, e.isPremium, mode);
+          trackSend(chatId, phone, ctype, !!res);
+        } catch (err) {
+          trackSend(chatId, phone, ctype, false);
+          const kind = classifySendError(err);
+          const detail = err.errorMessage || err.message || '';
+          const gName = String(g).startsWith('chat:') ? String(g).split(' - ').slice(1).join(' - ') || g : g;
+          console.log(`Göndərmə xətası ${key} → ${g} [${kind}]: ${detail}`);
+          if (kind === 'logout') {
+            await setDB(`users/${chatId}/accounts/${phone}/status`, 'STOPPED');
+            notifyUser(chatId, t('err_account_logout', lang, { phone, detail }));
+            break outer;
+          } else if (kind === 'flood') {
+            if (shouldNotifyError(`flood_${key}`)) notifyUser(chatId, t('err_account_flood', lang, { phone, detail }));
+            const waitMs = Math.min(Math.max(floodSeconds(err), 60), 900) * 1000;
+            if (!(await interruptibleSleep(waitMs, aborted))) break outer;
+          } else if (kind === 'restrict') {
+            if (shouldNotifyError(`restrict_${key}_${g}`)) notifyUser(chatId, t('err_group_restrict', lang, { kind: restrictKind(err), group: gName, phone, detail }));
+          } else if (kind === 'other') {
+            if (shouldNotifyError(`other_${key}_${g}`)) notifyUser(chatId, t('err_account_other', lang, { phone, detail: `${gName}: ${detail}` }));
+          }
+        }
+        if (!(await interruptibleSleep(intervalMs, aborted))) break outer;
+      }
+
+      tours++;
+      if (tours >= toursBeforePause) {
+        tours = 0;
+        notifyUser(chatId, t('pause_started', lang, { tours: toursBeforePause, min: pauseMinutes }));
+        if (!(await interruptibleSleep(pauseMinutes * 60000, aborted))) break;
+      }
+    }
+  } catch (err) {
+    console.error(`Runner çökdü ${key}:`, err.message);
+  } finally {
+    global.runningAccounts.delete(key);
+    console.log(`Göndərmə dayandı: ${key}`);
+    releaseSharedClient(key).catch(() => {});
+  }
+}
+
+// Nəzarət dövrü: restartdan sonra və ya dayanmış dövrləri bərpa edir, lisenziyası bitənləri dayandırır
+setInterval(async () => {
+  try {
+    const users = await getUsersSnap(8000);
+    if (!users) return;
+    for (const chatId in users) {
+      const user = users[chatId];
+      if (!user || !user.accounts) continue;
+      const lic = user.activeLicense ? await getLicense(user.activeLicense) : null;
+      const valid = !!lic && isLicenseCurrentlyValid(lic);
+      if (valid) { delete global.expiredNotified[chatId]; delete global.frozenNotified[chatId]; }
+      else if (needsStop(user)) {
+        if (isLicenseFrozen(lic)) await frozenAndNotify(chatId, user); else await expireAndNotify(chatId, user);
+        continue;
+      }
+      if (!valid) continue;
+      for (const phone in user.accounts) {
+        const acc = user.accounts[phone];
+        if (acc && acc.status === 'ACTIVE' && acc.telegramSession && !isAborted(chatId, phone) && !global.runningAccounts.has(accTaskKey(chatId, phone))) {
+          startAccountRunner(chatId, phone);
+        }
+      }
+    }
+  } catch (e) { console.error('Tick xətası:', e.message); }
+}, 10000);
+
+// ============ ADMİN BİLDİRİŞİ (admin paneldən "Bildiriş") ============
+let bcBusy = false;
+setInterval(async () => {
+  if (bcBusy) return;
+  bcBusy = true;
+  try {
+    const all = await getDB('settings/broadcasts');
+    if (!all || typeof all !== 'object') return;
+    for (const id of Object.keys(all)) {
+      const b = all[id];
+      if (!b) continue;
+      if (b.status === 'sending' && b.startedAt && Date.now() - b.startedAt > 20 * 60 * 1000) {
+        await updateDB(`settings/broadcasts/${id}`, { status: 'done', error: 'Yarımçıq qaldı (bot yenidən başladı). "Yenidən göndər" basın.' });
+        continue;
+      }
+      if (b.status === 'pending') await processBroadcast(id, b);
+    }
+  } catch (e) { console.error('Broadcast döngüsü:', e.message); }
+  finally { bcBusy = false; }
+}, 8000);
+
+async function processBroadcast(id, b) {
+  const path = `settings/broadcasts/${id}`;
+  if (!b.text) { await updateDB(path, { status: 'done', error: 'Mətn boşdur' }); return; }
+  await updateDB(path, { status: 'sending', startedAt: Date.now(), error: null, sent: 0, failed: 0, openedBy: null, opened: 0 });
+  const users = (await getDB('users')) || {};
+  const ids = Object.keys(users).filter(u => /^-?\d+$/.test(u));
+  let sent = 0, failed = 0;
+  for (const uid of ids) {
+    const lang = (users[uid] && users[uid].lang) || 'az';
+    const markup = { inline_keyboard: [[{ text: t('bc_read', lang), callback_data: `bc_open_${id}` }]] };
+    let ok = false;
+    for (let attempt = 0; attempt < 2 && !ok; attempt++) {
+      try { await bot.sendMessage(uid, t('bc_new', lang), { reply_markup: markup }); ok = true; }
+      catch (e) {
+        const retry = e && e.response && e.response.body && e.response.body.parameters && e.response.body.parameters.retry_after;
+        if (retry) await sleep((retry + 1) * 1000); else break;
+      }
+    }
+    if (ok) sent++; else failed++;
+    if ((sent + failed) % 25 === 0) await updateDB(path, { sent, failed });
+    await sleep(45);
+  }
+  await updateDB(path, { status: 'done', sent, failed, finishedAt: Date.now() });
+  console.log(`Bildiriş ${id}: göndərildi=${sent}, çatmadı=${failed}`);
+}
+
+// "📖 Oxu" düyməsi: bildiriş mesajı yerindəcə mətnə çevrilir və TTL sonra silinir
+async function handleBroadcastOpen(query, lang) {
+  const chatId = (query.message && query.message.chat && query.message.chat.id) || query.from.id;
+  const msgId = query.message && query.message.message_id;
+  const id = String(query.data || '').replace('bc_open_', '');
+  const b = await getDB(`settings/broadcasts/${id}`);
+  const del = (ms) => { if (msgId) setTimeout(() => bot.deleteMessage(chatId, msgId).catch(() => {}), ms); };
+  if (!b || !b.text) {
+    if (msgId) await bot.editMessageText(t('bc_expired', lang), { chat_id: chatId, message_id: msgId }).catch(() => {});
+    del(5000);
+    return;
+  }
+  const ttl = Math.min(Math.max(parseInt(b.ttlSeconds) || 15, 3), 3600);
+  const body = `${String(b.text).slice(0, 3800)}\n\n${t('bc_note', lang, { sec: ttl })}`;
+  let shown = false;
+  if (msgId) {
+    try { await bot.editMessageText(body, { chat_id: chatId, message_id: msgId, disable_web_page_preview: true, reply_markup: { inline_keyboard: [] } }); shown = true; }
+    catch (e) { if (/not modified/i.test(tgErr(e))) shown = true; }
+  }
+  if (shown) del(ttl * 1000);
+  else {
+    try {
+      const m = await bot.sendMessage(chatId, body, { disable_web_page_preview: true });
+      setTimeout(() => bot.deleteMessage(chatId, m.message_id).catch(() => {}), ttl * 1000);
+      if (msgId) bot.deleteMessage(chatId, msgId).catch(() => {});
+    } catch (e) { console.error('Bildiriş açma xətası:', e.message); }
+  }
+  try {
+    await setDB(`settings/broadcasts/${id}/openedBy/${chatId}`, Date.now());
+    const ob = await getDB(`settings/broadcasts/${id}/openedBy`);
+    await setDB(`settings/broadcasts/${id}/opened`, ob ? Object.keys(ob).length : 1);
+  } catch (e) {}
+}
