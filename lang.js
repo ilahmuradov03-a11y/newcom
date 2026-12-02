@@ -1,6 +1,7 @@
 // lang.js - bütün dillər (az, tr, en, ru) tam tərcümə
 module.exports = {
   az: {
+    sent_notice: "✅ {group}\n📤 Mesaj göndərildi (+{phone})", fail_notice: "❌ {group}\n⚠️ Mesaj göndərilmədi (+{phone})",
     scan_session_revoked: "⚠️ +{phone} hesabının sessiyası Telegram tərəfindən ləğv edilib (hesabdan çıxış olub).\n\nNömrəni silib yenidən əlavə edin.",
     about: "🤖 *ELITE OTOMESAJ BOTU*\n\nXoş gəlmisiniz! Zəhmət olmasa, aşağıdakı menyudan əməliyyat seçin.",
     lang_pick: "Dil seçin / Select language:", btn_lang: "🌐 Dil",
@@ -143,6 +144,7 @@ module.exports = {
     bc_expired: "⌛ Bu bildirişə baxış vaxtı bitib.", bc_note: "⏱ Bu mesaj {sec} saniyə sonra avtomatik silinəcək."
   },
   tr: {
+    sent_notice: "✅ {group}\n📤 Mesaj gönderildi (+{phone})", fail_notice: "❌ {group}\n⚠️ Mesaj gönderilemedi (+{phone})",
     scan_session_revoked: "⚠️ +{phone} hesabının oturumu Telegram tarafından iptal edilmiş (çıkış yapılmış).\n\nNumarayı silip yeniden ekleyin.",
     about: "🤖 *ELITE OTOMESAJ BOTU*\n\nHoş geldiniz! Lütfen aşağıdaki menüden bir işlem seçin.",
     lang_pick: "Dil seçin / Select language:", btn_lang: "🌐 Dil",
@@ -285,6 +287,7 @@ module.exports = {
     bc_expired: "⌛ Bu bildirimin görüntüleme süresi doldu.", bc_note: "⏱ Bu mesaj {sec} saniye sonra otomatik silinecek."
   },
   en: {
+    sent_notice: "✅ {group}\n📤 Message sent (+{phone})", fail_notice: "❌ {group}\n⚠️ Message not sent (+{phone})",
     scan_session_revoked: "⚠️ The session of +{phone} was revoked by Telegram (the account was logged out).\n\nDelete the number and add it again.",
     about: "🤖 *ELITE AUTO-MESSAGE BOT*\n\nWelcome! Please choose an action from the menu below.",
     lang_pick: "Dil seçin / Select language:", btn_lang: "🌐 Language",
@@ -427,6 +430,7 @@ module.exports = {
     bc_expired: "⌛ The viewing time for this announcement has ended.", bc_note: "⏱ This message will be deleted automatically in {sec} seconds."
   },
   ru: {
+    sent_notice: "✅ {group}\n📤 Сообщение отправлено (+{phone})", fail_notice: "❌ {group}\n⚠️ Сообщение не отправлено (+{phone})",
     scan_session_revoked: "⚠️ Сессия аккаунта +{phone} отозвана Telegram (выполнен выход).\n\nУдалите номер и добавьте его заново.",
     about: "🤖 *ELITE АВТОРАССЫЛКА*\n\nДобро пожаловать! Выберите действие в меню ниже.",
     lang_pick: "Dil seçin / Select language:", btn_lang: "🌐 Язык",

@@ -1582,10 +1582,15 @@ async function onCallback(query) {
     else msg += t('src_full_custom', lang, { target: escapeMarkdown(src.target) });
     const fm = acc.forwardMode || 'auto';
     msg += t('fmode_label', lang, { mode: t(fm === 'keep' ? 'fmode_keep' : fm === 'hide' ? 'fmode_hide' : 'fmode_auto', lang) });
+    await setDB(`users/${chatId}/currentPhoneSetup`, phone);
+    await setDB(`users/${chatId}/setupMode`, 'edit');
+    const curType = (src && src.type) || 'saved';
+    const mark = (ty) => (curType === ty ? '✅ ' : '');
     const kb = [
+      [{ text: mark('saved') + t('source_saved_btn', lang), callback_data: 'source_saved' }],
+      [{ text: mark('library') + t('source_library_btn', lang), callback_data: 'source_library' }],
+      [{ text: mark('custom') + t('source_custom_btn', lang), callback_data: 'source_custom' }],
       [{ text: t('fmode_btn', lang), callback_data: `fmode_${phone}` }],
-      [{ text: t('del_source_btn', lang), callback_data: `delsource_${phone}` }],
-      [{ text: t('change_source_btn', lang), callback_data: `changesource_${phone}` }],
       [{ text: t('back_btn', lang), callback_data: 'manage_numbers' }],
       [{ text: t('back_main', lang), callback_data: 'back_to_main' }]
     ];
@@ -2151,12 +2156,27 @@ function floodSeconds(err) {
   return m ? parseInt(m[1]) : 60;
 }
 
+function groupDisplayName(e, g) {
+  const str = String(g);
+  if (str.startsWith('chat:')) { const p = str.split(' - '); return p.length > 1 ? p.slice(1).join(' - ') : str; }
+  const uname = str.replace(/^@/, '').toLowerCase();
+  const d = (e && e.dialogsList || []).find(x => x.entity && x.entity.username && String(x.entity.username).toLowerCase() === uname);
+  return (d && d.title) || str;
+}
+
+// Hər hesab üçün ayrıca dövr:
+//  - qruplara SİYAHI SIRASI ilə, bir-bir göndərir
+//  - hər mesajdan sonra seçilmiş intervalı gözləyir (interval başlanğıcdan hesablanır)
+//  - hər mesajdan əvvəl qrup siyahısı, interval və mənbə bazadan təzədən oxunur (dəyişiklik dərhal təsir edir)
+//  - hər göndərişdən sonra istifadəçiyə qrup adı ilə qısa bildiriş gedir və ~11 saniyə sonra silinir
 async function runAccountLoop(chatId, phone) {
   const key = accTaskKey(chatId, phone);
   if (global.runningAccounts.has(key)) return;
   global.runningAccounts.add(key);
   const aborted = () => isAborted(chatId, phone);
+  const NOTICE_MS = 11000;
   let tours = 0;
+  let done = new Set();
   console.log(`Göndərmə başladı: ${key}`);
   try {
     outer: while (true) {
@@ -2172,8 +2192,7 @@ async function runAccountLoop(chatId, phone) {
       if (isLicenseFrozen(lic)) { await frozenAndNotify(chatId, user); break; }
       if (!isLicenseCurrentlyValid(lic)) { await expireAndNotify(chatId, user); break; }
 
-      const groups = (Array.isArray(acc.targetGroups) ? acc.targetGroups : []).filter(Boolean);
-      if (!groups.length) {
+      if (!(Array.isArray(acc.targetGroups) && acc.targetGroups.filter(Boolean).length)) {
         await setDB(`users/${chatId}/accounts/${phone}/status`, 'STOPPED');
         notifyUser(chatId, t('run_no_groups', lang, { phone }));
         break;
@@ -2181,19 +2200,16 @@ async function runAccountLoop(chatId, phone) {
       const toursBeforePause = Math.max(1, parseInt(await getSetting('toursBeforePause', DEFAULT_TOURS_BEFORE_PAUSE)) || DEFAULT_TOURS_BEFORE_PAUSE);
       const pauseMinutes = Math.max(1, parseInt(await getSetting('pauseMinutes', DEFAULT_PAUSE_MINUTES)) || DEFAULT_PAUSE_MINUTES);
 
-      let e, sourceEntity = null, sourceIds = [], libSource = null;
+      // Bağlantı + mənbə (3 növ: saved / library / custom)
+      let e, sourceEntity = null;
       const srcCfg = acc.messageSource || { type: 'saved' };
-      const mode = acc.forwardMode || 'auto';
+      const srcSig = JSON.stringify(srcCfg) + '|' + (acc.forwardMode || 'auto');
       try {
         e = await getSharedClient(key, acc.telegramSession);
         e.chatId = chatId; e.phone = phone;
         await ensureDialogs(e);
-        if (srcCfg.type === 'library') {
-          libSource = await getDB(`users/${chatId}/library/sources/${srcCfg.sourceId}`);
-        } else {
-          sourceEntity = srcCfg.type === 'custom' ? await resolveTarget(e, srcCfg.target) : 'me';
-          sourceIds = await fetchSourceMessages(e.client, sourceEntity);
-        }
+        if (srcCfg.type === 'custom') sourceEntity = await resolveTarget(e, srcCfg.target);
+        else if (srcCfg.type !== 'library') sourceEntity = 'me';
       } catch (err) {
         const kind = classifySendError(err);
         if (kind === 'logout') {
@@ -2207,30 +2223,46 @@ async function runAccountLoop(chatId, phone) {
         if (!(await interruptibleSleep(60000, aborted))) break;
         continue;
       }
-      if ((srcCfg.type === 'library' && !libSource) || (srcCfg.type !== 'library' && !sourceIds.length)) {
-        if (shouldNotifyError(`nosrc_${key}`, 30 * 60 * 1000)) notifyUser(chatId, t('run_no_source', lang, { phone }));
-        if (!(await interruptibleSleep(60000, aborted))) break;
-        continue;
-      }
 
-      const intervalMs = getIntervalSec(acc) * 1000;
-      for (let i = 0; i < groups.length; i++) {
+      // ---- bir tur: qruplar siyahı sırası ilə ----
+      while (true) {
         if (aborted()) break outer;
-        const status = await getDB(`users/${chatId}/accounts/${phone}/status`);
-        if (status !== 'ACTIVE') break outer;
-        const g = groups[i];
-        const ctype = libSource ? (libSource.contentType || 'text') : 'forward';
+        const fresh = await getDB(`users/${chatId}/accounts/${phone}`);
+        if (!fresh || fresh.status !== 'ACTIVE') break outer;
+        if (JSON.stringify(fresh.messageSource || { type: 'saved' }) + '|' + (fresh.forwardMode || 'auto') !== srcSig) continue outer; // mənbə dəyişib
+        const list = (Array.isArray(fresh.targetGroups) ? fresh.targetGroups : []).filter(Boolean);
+        const g = list.find(x => !done.has(x));
+        if (!g) break; // tur bitdi
+        done.add(g);
+
+        const startedAt = Date.now();
+        const intervalMs = getIntervalSec(fresh) * 1000;
+        const gName = groupDisplayName(e, g);
+        let ctype = 'forward', ok = false, failDetail = '';
         try {
           const target = await resolveTarget(e, g);
-          const res = libSource
-            ? await sendLibrarySource(e.client, libSource, target)
-            : await sendSourceAsOriginal(e.client, sourceEntity, sourceIds, target, e.isPremium, mode);
-          trackSend(chatId, phone, ctype, !!res);
+          let res = false;
+          if (srcCfg.type === 'library') {
+            const libSource = await getDB(`users/${chatId}/library/sources/${srcCfg.sourceId}`);
+            if (!libSource) throw new Error('LIBRARY_SOURCE_MISSING');
+            ctype = libSource.contentType || 'text';
+            res = await sendLibrarySource(e.client, libSource, target);
+          } else {
+            const ids = await fetchSourceMessages(e.client, sourceEntity); // həmişə ƏN SON mesaj
+            if (!ids.length) {
+              if (shouldNotifyError(`nosrc_${key}`, 30 * 60 * 1000)) notifyUser(chatId, t('run_no_source', lang, { phone }));
+              failDetail = 'SOURCE_EMPTY';
+            } else {
+              res = await sendSourceAsOriginal(e.client, sourceEntity, ids, target, e.isPremium, fresh.forwardMode || 'auto');
+            }
+          }
+          ok = !!res;
+          trackSend(chatId, phone, ctype, ok);
         } catch (err) {
           trackSend(chatId, phone, ctype, false);
           const kind = classifySendError(err);
           const detail = err.errorMessage || err.message || '';
-          const gName = String(g).startsWith('chat:') ? String(g).split(' - ').slice(1).join(' - ') || g : g;
+          failDetail = detail;
           console.log(`Göndərmə xətası ${key} → ${g} [${kind}]: ${detail}`);
           if (kind === 'logout') {
             await setDB(`users/${chatId}/accounts/${phone}/status`, 'STOPPED');
@@ -2239,16 +2271,25 @@ async function runAccountLoop(chatId, phone) {
           } else if (kind === 'flood') {
             if (shouldNotifyError(`flood_${key}`)) notifyUser(chatId, t('err_account_flood', lang, { phone, detail }));
             const waitMs = Math.min(Math.max(floodSeconds(err), 60), 900) * 1000;
+            done.delete(g); // flood-dan sonra eyni qrupa yenidən cəhd
             if (!(await interruptibleSleep(waitMs, aborted))) break outer;
+            continue;
           } else if (kind === 'restrict') {
             if (shouldNotifyError(`restrict_${key}_${g}`)) notifyUser(chatId, t('err_group_restrict', lang, { kind: restrictKind(err), group: gName, phone, detail }));
           } else if (kind === 'other') {
             if (shouldNotifyError(`other_${key}_${g}`)) notifyUser(chatId, t('err_account_other', lang, { phone, detail: `${gName}: ${detail}` }));
           }
         }
-        if (!(await interruptibleSleep(intervalMs, aborted))) break outer;
+
+        // Hər qrupa göndərişdən sonra qısa bildiriş (≈11 san sonra silinir)
+        toast(chatId, ok ? t('sent_notice', lang, { group: gName, phone }) : t('fail_notice', lang, { group: gName, phone }), NOTICE_MS);
+
+        // Interval: göndərişin başlanğıcından hesablanır
+        const waitMs = Math.max(1000, startedAt + intervalMs - Date.now());
+        if (!(await interruptibleSleep(waitMs, aborted))) break outer;
       }
 
+      done = new Set();
       tours++;
       if (tours >= toursBeforePause) {
         tours = 0;
