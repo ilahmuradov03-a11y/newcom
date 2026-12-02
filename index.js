@@ -1474,18 +1474,29 @@ async function onCallback(query) {
     const phone = data.replace('scan_', '');
     const acc = await getDB(`users/${chatId}/accounts/${phone}`);
     if (!acc?.telegramSession) { await sendOrUpdate(chatId, t('no_numbers', lang), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } }); return; }
-    const wait = await bot.sendMessage(chatId, t('scanning', lang));
-    let client;
+    await sendOrUpdate(chatId, t('scanning', lang), { reply_markup: { inline_keyboard: [[{ text: t('back_btn', lang), callback_data: 'manage_numbers' }]] } });
     try {
-      client = new TelegramClient(new StringSession(acc.telegramSession), API_ID, API_HASH, { connectionRetries: 1 });
-      await client.connect();
-      const dialogs = await client.getDialogs({ limit: 500 });
-      const groups = dialogs.filter(d => d.isGroup && !d.entity?.broadcast).map(d => ({
-        id: (d.entity?.id ? d.entity.id.toString() : d.id.toString()),
-        title: d.title || 'Bilinməyən',
-        username: d.entity?.username || d.username || ''
-      }));
-      await bot.deleteMessage(chatId, wait.message_id).catch(() => {});
+      // MÜHÜM: ayrıca yeni bağlantı açmırıq. Göndərmə/avtocavab ilə EYNİ ortaq bağlantı istifadə olunur,
+      // əks halda Telegram eyni sessiyanın iki yerdən işləməsini görüb SESSION_REVOKED verir.
+      const res = await withAccountClient(chatId, phone, async (e) => {
+        await ensureDialogs(e, true);
+        return e.dialogsList || [];
+      });
+      if (res.error) { await sendOrUpdate(chatId, t('no_numbers', lang), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } }); return; }
+      const dialogs = res.value;
+      const seen = new Set();
+      const groups = [];
+      for (const d of dialogs) {
+        const ent = d.entity;
+        if (!ent) continue;
+        // yalnız qruplar (supergroup / adi qrup); kanallar və şəxsi söhbətlər çıxır
+        const isGroup = d.isGroup && !ent.broadcast;
+        if (!isGroup) continue;
+        const id = String(ent.id);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        groups.push({ id, title: d.title || ent.title || '—', username: ent.username || '' });
+      }
       if (groups.length === 0) { await sendOrUpdate(chatId, t('no_groups_found', lang), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } }); return; }
       const existingGroups = acc.targetGroups || [];
       const scanSelected = new Set();
@@ -1496,9 +1507,21 @@ async function onCallback(query) {
       userSessions[chatId] = { scanGroups: groups, scanSelected, scanPage: 0, scanPhone: phone };
       await sendScanPage(chatId);
     } catch (e) {
-      await bot.deleteMessage(chatId, wait.message_id).catch(() => {});
-      await sendOrUpdate(chatId, t('err', lang) + e.message, { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } });
-    } finally { if (client) try { await client.disconnect(); } catch (e) {} }
+      console.error('Skan xətası:', e.message);
+      const code = String((e && (e.errorMessage || e.message)) || '').toUpperCase();
+      if (/SESSION_REVOKED|AUTH_KEY_UNREGISTERED|AUTH_KEY_INVALID|AUTH_KEY_DUPLICATED|USER_DEACTIVATED/.test(code)) {
+        // Sessiya Telegram tərəfindən ləğv olunub: köhnə bağlantı atılır, hesab dayandırılır
+        requestAbort(chatId, phone);
+        await killClient(accTaskKey(chatId, phone));
+        await setDB(`users/${chatId}/accounts/${phone}/status`, 'STOPPED');
+        await sendOrUpdate(chatId, t('scan_session_revoked', lang, { phone }), { reply_markup: { inline_keyboard: [
+          [{ text: t('delete_btn', lang), callback_data: `delete_${phone}` }],
+          [{ text: t('back_main', lang), callback_data: 'back_to_main' }]
+        ] } });
+      } else {
+        await sendOrUpdate(chatId, t('err', lang) + (e.errorMessage || e.message), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } });
+      }
+    }
     return;
   }
 
