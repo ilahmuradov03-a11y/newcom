@@ -1478,25 +1478,9 @@ async function onCallback(query) {
     try {
       // MÜHÜM: ayrıca yeni bağlantı açmırıq. Göndərmə/avtocavab ilə EYNİ ortaq bağlantı istifadə olunur,
       // əks halda Telegram eyni sessiyanın iki yerdən işləməsini görüb SESSION_REVOKED verir.
-      const res = await withAccountClient(chatId, phone, async (e) => {
-        await ensureDialogs(e, true);
-        return e.dialogsList || [];
-      });
+      const res = await withAccountClient(chatId, phone, (e) => fetchGroupsForScan(e));
       if (res.error) { await sendOrUpdate(chatId, t('no_numbers', lang), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } }); return; }
-      const dialogs = res.value;
-      const seen = new Set();
-      const groups = [];
-      for (const d of dialogs) {
-        const ent = d.entity;
-        if (!ent) continue;
-        // yalnız qruplar (supergroup / adi qrup); kanallar və şəxsi söhbətlər çıxır
-        const isGroup = d.isGroup && !ent.broadcast;
-        if (!isGroup) continue;
-        const id = String(ent.id);
-        if (seen.has(id)) continue;
-        seen.add(id);
-        groups.push({ id, title: d.title || ent.title || '—', username: ent.username || '' });
-      }
+      const groups = res.value;
       if (groups.length === 0) { await sendOrUpdate(chatId, t('no_groups_found', lang), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } }); return; }
       const existingGroups = acc.targetGroups || [];
       const scanSelected = new Set();
@@ -1676,6 +1660,33 @@ async function onCallback(query) {
     await sendOrUpdate(chatId, t('source_prompt', lang), { reply_markup: kb });
     return;
   }
+}
+
+// Qrup skanı: hesabın üzv olduğu BÜTÜN qrupları (adi qruplar + superqruplar) gətirir. Xətanı gizlətmir.
+async function fetchGroupsForScan(e) {
+  let dialogs = [];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    dialogs = await withTimeout(e.client.getDialogs({ limit: 1000 }), 120000, 'Dialogs');
+    if (dialogs && dialogs.length) break;
+    await sleep(1500); // yeni qoşulmuş sessiyada ilk cavab boş gələ bilər
+  }
+  e.dialogsList = dialogs; e.dialogsAt = Date.now();
+  const groups = [], seen = new Set();
+  for (const d of dialogs || []) {
+    const ent = d && d.entity;
+    if (!ent) continue;
+    const cn = ent.className;
+    let isGroup = false;
+    if (cn === 'Chat') isGroup = !ent.deactivated && !ent.left;
+    else if (cn === 'Channel') isGroup = !!ent.megagroup && !ent.left;
+    if (!isGroup) continue;
+    const id = String(ent.id);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    groups.push({ id, title: d.title || ent.title || '—', username: ent.username || '' });
+  }
+  console.log(`Skan: ${(dialogs || []).length} dialoq, ${groups.length} qrup`);
+  return groups;
 }
 
 async function sendScanPage(chatId) {
