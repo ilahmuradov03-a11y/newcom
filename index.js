@@ -8,6 +8,7 @@ const fetch = require('node-fetch');
 const http = require('http');
 const bigInt = require('big-integer');
 const https = require('https');
+const { createPayments } = require('./payments');
 
 process.on('uncaughtException', (err) => console.error('Kritik Xəta:', err.message));
 process.on('unhandledRejection', (r) => console.error('Tutulmayan Xəta:', r));
@@ -831,6 +832,19 @@ setInterval(async () => {
   } catch (e) { console.error('Notification job:', e.message); }
 }, 60 * 60 * 1000); // hourly
 
+// ============ KRİPTO ÖDƏNİŞ ============
+const payments = createPayments({
+  bot, fetch, agent: httpsAgent, dbUrl: FIREBASE_URL, t, getLang, sendOrUpdate, backKb, cancelKb,
+  onLicenseChanged: async (chatId, code) => {
+    global.licAll.at = 0;
+    global.usersSnap.at = 0;
+    delete global.arCfgCache[chatId];
+    delete global.expiredNotified[chatId]; delete global.frozenNotified[chatId];
+    syncLicenseUserInfo(chatId, code).catch(() => {});
+  }
+});
+payments.start();
+
 // ============ MAIN MENU ============
 async function showMainMenu(chatId) {
   const [lang, activeLicense, fullBotActive, allBotsUrl] = await Promise.all([
@@ -893,6 +907,7 @@ async function showMainMenu(chatId) {
     keyboard.push([{ text: t('btn_whatsapp', lang), url: 'https://wa.me/19048477074' }]);
     keyboard.push([{ text: t('btn_support_tg', lang), url: SUPPORT_URL }]);
   }
+  keyboard.push([{ text: t('btn_crypto', lang), callback_data: 'pay:start' }]);
   keyboard.push([
     { text: t('btn_all_bots', lang), url: allBotsUrl },
     { text: t('btn_lang', lang), callback_data: 'change_language' }
@@ -1014,6 +1029,8 @@ async function onCallback(query) {
     await sendOrUpdate(chatId, txt, { reply_markup: keyboard, noBack: true });
     return;
   }
+
+  if (data.startsWith('pay:')) { await payments.handleCallback(chatId, data, lang); return; }
 
   if (data === 'back_to_main' || data === 'cancel_operation') {
     cleanupSession(chatId);
@@ -2005,6 +2022,7 @@ async function handleMessage(msg) {
       await sendOrUpdate(chatId, t('lib_new_content', lang), { reply_markup: cancelKb(lang) });
       return;
     }
+    case 'AWAITING_RECEIPT': { await payments.handleReceipt(chatId, msg, lang); return; }
     case 'AWAITING_LIB_CONTENT': { cleanUserMsg(); await handleLibContent(chatId, msg, lang); return; }
     default: return;
   }
