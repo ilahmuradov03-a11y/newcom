@@ -1,6 +1,14 @@
 // lang.js - bütün dillər (az, tr, en, ru) tam tərcümə
 module.exports = {
   az: {
+    mode_label: "Rejim",
+    mode_turbo: "🚀 TURBO",
+    mode_normal: "🐢 Normal",
+    mode_to_turbo: "🚀 Turbo rejimə keç",
+    mode_to_normal: "🐢 Normal rejimə keç",
+    mode_set_turbo: "🚀 +{phone}: TURBO rejim aktivdir (fasiləsiz, hər 20 san işdən sonra 1-2 dəq istirahət).",
+    mode_set_normal: "🐢 +{phone}: Normal rejim aktivdir.",
+    turbo_rest: "⏳ +{phone}: 20 san göndərmə bitdi. {sec} san istirahət, sonra turbo davam edir.",
     e_code_unsupported: "⚠️ Telegram bu nömrə üçün kodu botlara göndərmir. QR ilə daxil olun.",
     qr_expired: "⌛ QR kodun vaxtı bitdi.",
     qr_caption: "Bu QR kodu yalnız özünüz skan edin, heç kimə göndərməyin. Kod hər 30 saniyədə yenilənir.",
@@ -162,6 +170,14 @@ module.exports = {
     bc_expired: "⌛ Bu bildirişə baxış vaxtı bitib.", bc_note: "⏱ Bu mesaj {sec} saniyə sonra avtomatik silinəcək."
   },
   tr: {
+    mode_label: "Mod",
+    mode_turbo: "🚀 TURBO",
+    mode_normal: "🐢 Normal",
+    mode_to_turbo: "🚀 Turbo moda geç",
+    mode_to_normal: "🐢 Normal moda geç",
+    mode_set_turbo: "🚀 +{phone}: TURBO mod aktif (aralıksız, her 20 sn çalışmadan sonra 1-2 dk dinlenme).",
+    mode_set_normal: "🐢 +{phone}: Normal mod aktif.",
+    turbo_rest: "⏳ +{phone}: 20 sn gönderim bitti. {sec} sn dinlenme, sonra turbo devam eder.",
     e_code_unsupported: "⚠️ Telegram bu numara için kodu botlara göndermiyor. QR ile giriş yapın.",
     qr_expired: "⌛ QR kodun süresi doldu.",
     qr_caption: "Bu QR kodu yalnızca kendiniz okutun, kimseye göndermeyin. Kod 30 saniyede bir yenilenir.",
@@ -323,6 +339,14 @@ module.exports = {
     bc_expired: "⌛ Bu bildirimin görüntüleme süresi doldu.", bc_note: "⏱ Bu mesaj {sec} saniye sonra otomatik silinecek."
   },
   en: {
+    mode_label: "Mode",
+    mode_turbo: "🚀 TURBO",
+    mode_normal: "🐢 Normal",
+    mode_to_turbo: "🚀 Switch to Turbo mode",
+    mode_to_normal: "🐢 Switch to Normal mode",
+    mode_set_turbo: "🚀 +{phone}: TURBO mode is on (non-stop; rests 1-2 min after every 20 s of sending).",
+    mode_set_normal: "🐢 +{phone}: Normal mode is on.",
+    turbo_rest: "⏳ +{phone}: 20 s of sending done. Resting {sec} s, then turbo continues.",
     e_code_unsupported: "⚠️ Telegram does not send the code to bots for this number. Log in with QR.",
     qr_expired: "⌛ The QR code has expired.",
     qr_caption: "Scan this QR code only yourself, never send it to anyone. It refreshes every 30 seconds.",
@@ -484,6 +508,14 @@ module.exports = {
     bc_expired: "⌛ The viewing time for this announcement has ended.", bc_note: "⏱ This message will be deleted automatically in {sec} seconds."
   },
   ru: {
+    mode_label: "Режим",
+    mode_turbo: "🚀 ТУРБО",
+    mode_normal: "🐢 Обычный",
+    mode_to_turbo: "🚀 Включить турбо-режим",
+    mode_to_normal: "🐢 Включить обычный режим",
+    mode_set_turbo: "🚀 +{phone}: ТУРБО-режим включён (без пауз, после каждых 20 с отправки отдых 1-2 мин).",
+    mode_set_normal: "🐢 +{phone}: Обычный режим включён.",
+    turbo_rest: "⏳ +{phone}: 20 с отправки завершены. Отдых {sec} с, затем турбо продолжится.",
     e_code_unsupported: "⚠️ Telegram не отправляет ботам код для этого номера. Войдите по QR.",
     qr_expired: "⌛ QR-код устарел.",
     qr_caption: "Сканируйте этот QR только сами и никому не отправляйте. Код обновляется каждые 30 секунд.",

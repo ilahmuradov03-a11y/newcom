@@ -31,6 +31,7 @@ const SUPPORT_URL = "https://t.me/EliteBotSupport";
 const ALL_BOTS_URL = "https://t.me/+1MsfqoAHmaQ1ZTli";
 const DEFAULT_TOURS_BEFORE_PAUSE = 5;
 const DEFAULT_PAUSE_MINUTES = 30;
+const TURBO_BURST_SEC = 20; // turbo: fasiləsiz 1-1 göndərir; hər 20 san işdən sonra 60-120 san istirahət
 const DEFAULT_AUTOREPLY_COOLDOWN_DAYS = 4;
 
 // Daha sürətli polling: qısa interval, uzun-poll, keep-alive və IPv4 (Render-də gecikməni azaldır)
@@ -1133,7 +1134,8 @@ async function onCallback(query) {
       let src = t('src_short_saved', lang);
       if (acc.messageSource?.type === 'custom') src = t('src_short_custom', lang, { target: escapeMarkdown(acc.messageSource.target) });
       else if (acc.messageSource?.type === 'library') src = t('src_short_library', lang, { name: escapeMarkdown(acc.messageSource.name || 'Library') });
-      msg += t('acc_card', lang, { phone, sec: getIntervalSec(acc), src, status });
+      const isTurbo = acc.sendMode === 'turbo';
+      msg += t('acc_card', lang, { phone, sec: isTurbo ? '⚡' : getIntervalSec(acc), src, status }).replace(/\n\n$/, '') + `\n${t('mode_label', lang)}: ${isTurbo ? t('mode_turbo', lang) : t('mode_normal', lang)}\n\n`;
       kb.push([
         { text: t('groups_btn', lang), callback_data: `groups_${phone}` },
         { text: t('source_btn', lang), callback_data: `source_${phone}` }
@@ -1142,6 +1144,7 @@ async function onCallback(query) {
         { text: t('scan_btn', lang), callback_data: `scan_${phone}` },
         { text: t('change_interval_btn', lang), callback_data: `chint_${phone}` }
       ]);
+      kb.push([{ text: isTurbo ? t('mode_to_normal', lang) : t('mode_to_turbo', lang), callback_data: `mode_${phone}` }]);
       kb.push([
         { text: acc.status === 'ACTIVE' ? t('stop_btn', lang) : t('resume_btn', lang), callback_data: `toggle_${phone}` },
         { text: t('delete_btn', lang), callback_data: `delete_${phone}` }
@@ -1391,6 +1394,19 @@ async function onCallback(query) {
     }
     toast(chatId, newState ? t('full_started', lang) : t('full_stopped', lang), 5000);
     await showMainMenu(chatId);
+    return;
+  }
+
+  if (data.startsWith('mode_')) {
+    // Göndərmə rejimi: normal <-> turbo (yalnız bu nömrə üçün). İşləyən dövr növbəti mesajda yeni rejimi görür.
+    const phone = data.replace('mode_', '');
+    const acc = await getDB(`users/${chatId}/accounts/${phone}`);
+    if (acc) {
+      const next = acc.sendMode === 'turbo' ? 'normal' : 'turbo';
+      await setDB(`users/${chatId}/accounts/${phone}/sendMode`, next);
+      toast(chatId, t(next === 'turbo' ? 'mode_set_turbo' : 'mode_set_normal', lang, { phone }), 5000);
+      await onCallback({ message: query.message, data: 'manage_numbers', id: query.id, from: query.from, internal: true });
+    }
     return;
   }
 
@@ -2303,6 +2319,7 @@ async function runAccountLoop(chatId, phone) {
   let done = new Set();
   console.log(`Göndərmə başladı: ${key}`);
   try {
+    let turboNow = false, burstStart = Date.now();
     outer: while (true) {
       if (aborted()) break;
       const user = await getDB(`users/${chatId}`);
@@ -2360,7 +2377,8 @@ async function runAccountLoop(chatId, phone) {
         done.add(g);
 
         const startedAt = Date.now();
-        const intervalMs = getIntervalSec(fresh) * 1000;
+        turboNow = fresh.sendMode === 'turbo';
+        const intervalMs = turboNow ? 0 : getIntervalSec(fresh) * 1000;
         const gName = groupDisplayName(e, g);
         let ctype = 'forward', ok = false, failDetail = '';
         try {
@@ -2409,11 +2427,19 @@ async function runAccountLoop(chatId, phone) {
         toast(chatId, ok ? t('sent_notice', lang, { group: gName, phone }) : t('fail_notice', lang, { group: gName, phone }), NOTICE_MS);
 
         // Interval: göndərişin başlanğıcından hesablanır
-        const waitMs = Math.max(1000, startedAt + intervalMs - Date.now());
+        const waitMs = Math.max(turboNow ? 300 : 1000, startedAt + intervalMs - Date.now());
         if (!(await interruptibleSleep(waitMs, aborted))) break outer;
+        // TURBO: hər 20 san işdən sonra 60-120 san istirahət
+        if (turboNow && Date.now() - burstStart >= TURBO_BURST_SEC * 1000) {
+          const restMs = 60000 + Math.floor(Math.random() * 60001);
+          notifyUser(chatId, t('turbo_rest', lang, { phone, sec: Math.round(restMs / 1000) }));
+          if (!(await interruptibleSleep(restMs, aborted))) break outer;
+          burstStart = Date.now();
+        } else if (!turboNow) burstStart = Date.now();
       }
 
       done = new Set();
+      if (turboNow) { tours = 0; continue; } // turbo: tur bitdi, istirahət yalnız 20 san qaydası ilə
       tours++;
       if (tours >= toursBeforePause) {
         tours = 0;
