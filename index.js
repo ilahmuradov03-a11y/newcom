@@ -17,10 +17,41 @@ Logger.setLevel('none');
 
 // ============ SERVER ============
 const PORT = process.env.PORT || 3000;
-http.createServer((req, res) => { res.writeHead(200); res.end("Bot isleyir."); }).listen(PORT, '0.0.0.0');
-const SELF_URL = process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL || `http://0.0.0.0:${PORT}`;
-// Render pulsuz planda 15 dəq sorğu olmasa server yatır -> avtocavab dayanır. Public URL-ə ping bunu önləyir.
-setInterval(() => fetch(SELF_URL).catch(() => {}), 4 * 60 * 1000);
+const BOOT_AT = Date.now();
+const healthServer = http.createServer((req, res) => {
+  const m = process.memoryUsage();
+  res.writeHead(200, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({
+    ok: true, uptimeMin: Math.round((Date.now() - BOOT_AT) / 60000), rssMB: Math.round(m.rss / 1048576),
+    runners: global.runningAccounts ? global.runningAccounts.size : 0, clients: global.clients ? Object.keys(global.clients).length : 0
+  }));
+});
+healthServer.keepAliveTimeout = 65000;
+healthServer.headersTimeout = 66000;
+healthServer.listen(PORT, '0.0.0.0');
+console.log(`Bot başladı (PID ${process.pid}, Node ${process.version}, port ${PORT}). Əvvəlki dayanma səbəbi üçün bu sətirdən əvvəlki loglara baxın.`);
+const SELF_URL = process.env.RENDER_EXTERNAL_URL || process.env.SELF_URL || '';
+// Render pulsuz planda 15 dəq gələn sorğu olmasa server yatır. Public URL-ə ping bunu önləyir (cron-job da əlavə dəstəkdir).
+if (SELF_URL) {
+  let pingFails = 0;
+  setInterval(async () => {
+    try { const r = await fetch(SELF_URL + '/health', { timeout: 20000 }); if (!r.ok) throw new Error('HTTP ' + r.status); pingFails = 0; }
+    catch (e) { if (++pingFails % 5 === 1) console.log('Self-ping xətası:', e.message); }
+  }, 3 * 60 * 1000);
+} else console.warn('DİQQƏT: RENDER_EXTERNAL_URL / SELF_URL yoxdur, self-ping söndürülüb. Xarici cron-job istifadə edin.');
+
+// Təmiz bağlanma: Render yenidən başlatanda (deploy / yuxu) bağlantılar düzgün bağlansın
+let shuttingDown = false;
+function gracefulExit(code, why) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`Bağlanır (${why})...`);
+  setTimeout(() => process.exit(code), 4000).unref();
+  try { bot.stopPolling().catch(() => {}); } catch (e) {}
+  for (const k of Object.keys(global.clients || {})) { try { global.clients[k].client.disconnect().catch(() => {}); } catch (e) {} }
+}
+process.on('SIGTERM', () => gracefulExit(0, 'SIGTERM'));
+process.on('SIGINT', () => gracefulExit(0, 'SIGINT'));
 
 // ============ KONFİQ ============
 const BOT_TOKEN = process.env.BOT_TOKEN || "8973379504:AAEGZlWa5_0pC-GL2oOvUXfIefyPT1GeXiY";
@@ -30,8 +61,8 @@ const FIREBASE_URL = "https://botadmin-53dc8-default-rtdb.europe-west1.firebased
 const SUPPORT_URL = "https://t.me/EliteBotSupport";
 const ALL_BOTS_URL = "https://t.me/+1MsfqoAHmaQ1ZTli";
 const DEFAULT_TOURS_BEFORE_PAUSE = 5;
-const DEFAULT_PAUSE_MINUTES = 30;
-const TURBO_BURST_SEC = 20; // turbo: fasiləsiz 1-1 göndərir; hər 20 san işdən sonra 60-120 san istirahət
+const noticeMs = () => 10000 + Math.floor(Math.random() * 2001); // bildirişlər 10-12 san sonra silinir
+const DEFAULT_PAUSE_MINUTES = 15; // normal rejim: 5 turdan sonra 15 dəq istirahət
 const DEFAULT_AUTOREPLY_COOLDOWN_DAYS = 4;
 
 // Daha sürətli polling: qısa interval, uzun-poll, keep-alive və IPv4 (Render-də gecikməni azaldır)
@@ -40,6 +71,25 @@ const bot = new TelegramBot(BOT_TOKEN, {
   request: { agentOptions: { keepAlive: true, family: 4 } }
 });
 bot.on('polling_error', (error) => console.log('Polling xətası:', error.message));
+
+// ============ ÖZ-ÖZÜNƏ BƏRPA (watchdog) ============
+// 1) Telegram bot bağlantısı: 2 dəqdən bir yoxlanır. 3 uğursuzluqdan sonra polling yenidən başladılır, 10-dan sonra proses yenidən başlayır.
+let tgFails = 0;
+setInterval(async () => {
+  if (shuttingDown) return;
+  try { await bot.getMe(); tgFails = 0; }
+  catch (e) {
+    tgFails++;
+    console.log(`Watchdog: Telegram bot yoxlaması uğursuz (${tgFails}): ${e.message}`);
+    if (tgFails === 3) { try { await bot.stopPolling(); } catch (er) {} try { await bot.startPolling(); } catch (er) {} }
+    if (tgFails >= 10) { console.error('Watchdog: bot bağlantısı bərpa olunmadı, proses yenidən başladılır.'); process.exit(1); }
+  }
+}, 2 * 60 * 1000);
+// 2) Yaddaş: limitə (Render pulsuz 512MB) çatmamış təmiz yenidən başlat. Render prosesi avtomatik qaldırır, göndərmə/avtocavab isə bazadan bərpa olunur.
+setInterval(() => {
+  const mb = process.memoryUsage().rss / 1048576;
+  if (mb > 430) { console.error(`Watchdog: yaddaş ${Math.round(mb)}MB, təmiz yenidən başlatma.`); gracefulExit(1, 'memory'); }
+}, 60 * 1000);
 
 // ============ DATABASE ============
 // Bütün sorğulara timeout + keep-alive əlavə edilib: asılı qalan Firebase sorğusu artıq bütün döngünü dondurmur.
@@ -111,7 +161,7 @@ function t(key, lang = 'az', params = {}) {
     webUrl: "https://EliteBot.com", support: SUPPORT_URL, allBotsUrl: ALL_BOTS_URL,
     autoReplyCooldownDays: DEFAULT_AUTOREPLY_COOLDOWN_DAYS
   };
-  const missing = { toursBeforePause: 5, pauseMinutes: 30 };
+  const missing = { toursBeforePause: 5, pauseMinutes: DEFAULT_PAUSE_MINUTES }; // pauseMinutes həmişə 15-ə təyin olunur
   for (const [k, v] of Object.entries(defaults)) if (settings[k] === undefined) missing[k] = v;
   await updateDB('settings', missing);
 })();
@@ -2314,12 +2364,11 @@ async function runAccountLoop(chatId, phone) {
   if (global.runningAccounts.has(key)) return;
   global.runningAccounts.add(key);
   const aborted = () => isAborted(chatId, phone);
-  const NOTICE_MS = 11000;
   let tours = 0;
   let done = new Set();
   console.log(`Göndərmə başladı: ${key}`);
   try {
-    let turboNow = false, burstStart = Date.now();
+    let turboNow = false;
     outer: while (true) {
       if (aborted()) break;
       const user = await getDB(`users/${chatId}`);
@@ -2411,7 +2460,7 @@ async function runAccountLoop(chatId, phone) {
             notifyUser(chatId, t('err_account_logout', lang, { phone, detail }));
             break outer;
           } else if (kind === 'flood') {
-            if (shouldNotifyError(`flood_${key}`)) notifyUser(chatId, t('err_account_flood', lang, { phone, detail }));
+            // flood: istifadəçiyə bildiriş göndərilmir, bot səssiz gözləyib davam edir
             const waitMs = Math.min(Math.max(floodSeconds(err), 60), 900) * 1000;
             done.delete(g); // flood-dan sonra eyni qrupa yenidən cəhd
             if (!(await interruptibleSleep(waitMs, aborted))) break outer;
@@ -2424,26 +2473,25 @@ async function runAccountLoop(chatId, phone) {
         }
 
         // Hər qrupa göndərişdən sonra qısa bildiriş (≈11 san sonra silinir)
-        toast(chatId, ok ? t('sent_notice', lang, { group: gName, phone }) : t('fail_notice', lang, { group: gName, phone }), NOTICE_MS);
+        toast(chatId, ok ? t('sent_notice', lang, { group: gName, phone }) : t('fail_notice', lang, { group: gName, phone }), noticeMs());
 
         // Interval: göndərişin başlanğıcından hesablanır
         const waitMs = Math.max(turboNow ? 300 : 1000, startedAt + intervalMs - Date.now());
         if (!(await interruptibleSleep(waitMs, aborted))) break outer;
-        // TURBO: hər 20 san işdən sonra 60-120 san istirahət
-        if (turboNow && Date.now() - burstStart >= TURBO_BURST_SEC * 1000) {
-          const restMs = 60000 + Math.floor(Math.random() * 60001);
-          notifyUser(chatId, t('turbo_rest', lang, { phone, sec: Math.round(restMs / 1000) }));
-          if (!(await interruptibleSleep(restMs, aborted))) break outer;
-          burstStart = Date.now();
-        } else if (!turboNow) burstStart = Date.now();
       }
 
       done = new Set();
-      if (turboNow) { tours = 0; continue; } // turbo: tur bitdi, istirahət yalnız 20 san qaydası ilə
+      if (turboNow) { // TURBO: bütün qruplara 1 partiya fasiləsiz, sonra 60-130 san istirahət
+        tours = 0;
+        const restMs = 60000 + Math.floor(Math.random() * 70001);
+        toast(chatId, t('turbo_rest', lang, { phone, sec: Math.round(restMs / 1000) }), noticeMs());
+        if (!(await interruptibleSleep(restMs, aborted))) break;
+        continue;
+      }
       tours++;
       if (tours >= toursBeforePause) {
         tours = 0;
-        notifyUser(chatId, t('pause_started', lang, { tours: toursBeforePause, min: pauseMinutes }));
+        toast(chatId, t('pause_started', lang, { tours: toursBeforePause, min: pauseMinutes }), noticeMs());
         if (!(await interruptibleSleep(pauseMinutes * 60000, aborted))) break;
       }
     }
