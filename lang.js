@@ -1,6 +1,11 @@
 // lang.js - bütün dillər (az, tr, en, ru) tam tərcümə
 module.exports = {
   az: {
+    cycle_head: "✅ +{phone} — {mode}\n📤 Göndərildi: {ok}/{total} qrup",
+    cycle_failed: "❌ Göndərilmədi:",
+    cycle_next: "⏳ Növbəti dövr: {wait} sonra",
+    unit_sec: "{n} san",
+    unit_min: "{n} dəq",
     turbo_warn: "⚠️ XƏBƏRDARLIQ\n\n+{phone} nömrəsi üçün TURBO rejim bütün qruplara çox sürətli mesaj göndərir. Telegram bunu spam kimi qiymətləndirə bilər və HESABINIZ MƏHDUDLAŞDIRILA VƏ YA BLOKLANA BİLƏR.\n\nRisk sizin üzərinizdədir. Davam edilsin?",
     turbo_confirm_btn: "✅ Riski qəbul edirəm, Turbo aç",
     scan_all: "✅ Hamısını seç",
@@ -174,6 +179,11 @@ module.exports = {
     bc_expired: "⌛ Bu bildirişə baxış vaxtı bitib.", bc_note: "⏱ Bu mesaj {sec} saniyə sonra avtomatik silinəcək."
   },
   tr: {
+    cycle_head: "✅ +{phone} — {mode}\n📤 Gönderildi: {ok}/{total} grup",
+    cycle_failed: "❌ Gönderilemedi:",
+    cycle_next: "⏳ Sonraki tur: {wait} sonra",
+    unit_sec: "{n} sn",
+    unit_min: "{n} dk",
     turbo_warn: "⚠️ UYARI\n\n+{phone} numarası için TURBO mod tüm gruplara çok hızlı mesaj gönderir. Telegram bunu spam olarak değerlendirebilir ve HESABINIZ KISITLANABİLİR VEYA ENGELLENEBİLİR.\n\nRisk size aittir. Devam edilsin mi?",
     turbo_confirm_btn: "✅ Riski kabul ediyorum, Turbo aç",
     scan_all: "✅ Hepsini seç",
@@ -347,6 +357,11 @@ module.exports = {
     bc_expired: "⌛ Bu bildirimin görüntüleme süresi doldu.", bc_note: "⏱ Bu mesaj {sec} saniye sonra otomatik silinecek."
   },
   en: {
+    cycle_head: "✅ +{phone} — {mode}\n📤 Sent: {ok}/{total} groups",
+    cycle_failed: "❌ Not sent:",
+    cycle_next: "⏳ Next round in: {wait}",
+    unit_sec: "{n} s",
+    unit_min: "{n} min",
     turbo_warn: "⚠️ WARNING\n\nTURBO mode for +{phone} sends messages to all groups very fast. Telegram may treat this as spam and YOUR ACCOUNT MAY BE RESTRICTED OR BANNED.\n\nYou use it at your own risk. Continue?",
     turbo_confirm_btn: "✅ I accept the risk, enable Turbo",
     scan_all: "✅ Select all",
@@ -520,6 +535,11 @@ module.exports = {
     bc_expired: "⌛ The viewing time for this announcement has ended.", bc_note: "⏱ This message will be deleted automatically in {sec} seconds."
   },
   ru: {
+    cycle_head: "✅ +{phone} — {mode}\n📤 Отправлено: {ok}/{total} групп",
+    cycle_failed: "❌ Не отправлено:",
+    cycle_next: "⏳ Следующий круг через: {wait}",
+    unit_sec: "{n} с",
+    unit_min: "{n} мин",
     turbo_warn: "⚠️ ПРЕДУПРЕЖДЕНИЕ\n\nТУРБО-режим для +{phone} отправляет сообщения во все группы очень быстро. Telegram может расценить это как спам, и ВАШ АККАУНТ МОГУТ ОГРАНИЧИТЬ ИЛИ ЗАБЛОКИРОВАТЬ.\n\nВы используете его на свой риск. Продолжить?",
     turbo_confirm_btn: "✅ Принимаю риск, включить Турбо",
     scan_all: "✅ Выбрать все",

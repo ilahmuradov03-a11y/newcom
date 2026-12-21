@@ -72,6 +72,19 @@ const bot = new TelegramBot(BOT_TOKEN, {
 });
 bot.on('polling_error', (error) => console.log('Polling xətası:', error.message));
 
+// ============ MENYU DÜYMƏSİ ============
+// "Открыть" (veb-tətbiq) düyməsi silinir; yerinə standart komanda menyusu və /start gəlir.
+(async function fixMenuButton() {
+  const api = (method, body) => fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), timeout: 20000
+  }).then(r => r.json());
+  try {
+    const a = await api('setChatMenuButton', { menu_button: { type: 'commands' } });
+    const b = await api('setMyCommands', { commands: [{ command: 'start', description: 'Start' }] });
+    console.log(`Menyu düyməsi: ${a.ok ? 'commands' : a.description}; komandalar: ${b.ok ? 'ok' : b.description}`);
+  } catch (e) { console.log('Menyu düyməsi dəyişmədi:', e.message); }
+})();
+
 // ============ ÖZ-ÖZÜNƏ BƏRPA (watchdog) ============
 // 1) Telegram bot bağlantısı: 2 dəqdən bir yoxlanır. 3 uğursuzluqdan sonra polling yenidən başladılır, 10-dan sonra proses yenidən başlayır.
 let tgFails = 0;
@@ -386,6 +399,25 @@ async function frozenAndNotify(chatId, user) {
 // ============ STATİSTİKA ============
 function trackSend(chatId, phone, contentType, success) {
   return withLock(`stats_${chatId}_${phone}`, () => _trackSend(chatId, phone, contentType, success)).catch(() => {});
+}
+function trackBatch(chatId, phone, results) {
+  if (!results || !results.length) return;
+  return withLock(`stats_${chatId}_${phone}`, async () => {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      const dbPath = `stats/${chatId}/${phone}`;
+      const stats = await getDB(dbPath) || {};
+      stats.daily = stats.daily || {}; stats.byType = stats.byType || {};
+      for (const r of results) {
+        stats.total = (stats.total || 0) + 1;
+        stats.daily[today] = (stats.daily[today] || 0) + 1;
+        stats.byType[r.ctype] = (stats.byType[r.ctype] || 0) + 1;
+        if (r.ok) stats.success = (stats.success || 0) + 1; else stats.failed = (stats.failed || 0) + 1;
+      }
+      stats.updatedAt = Date.now();
+      await setDB(dbPath, stats);
+    } catch (e) { console.error('Stats error:', e.message); }
+  }).catch(() => {});
 }
 async function _trackSend(chatId, phone, contentType, success) {
   try {
@@ -1185,7 +1217,7 @@ async function onCallback(query) {
       if (acc.messageSource?.type === 'custom') src = t('src_short_custom', lang, { target: escapeMarkdown(acc.messageSource.target) });
       else if (acc.messageSource?.type === 'library') src = t('src_short_library', lang, { name: escapeMarkdown(acc.messageSource.name || 'Library') });
       const isTurbo = acc.sendMode === 'turbo';
-      msg += t('acc_card', lang, { phone, sec: isTurbo ? '⚡' : getIntervalSec(acc), src, status }).replace(/\n\n$/, '') + `\n${t('mode_label', lang)}: ${isTurbo ? t('mode_turbo', lang) : t('mode_normal', lang)}\n\n`;
+      msg += t('acc_card', lang, { phone, sec: isTurbo ? '20-30' : '60', src, status }).replace(/\n\n$/, '') + `\n${t('mode_label', lang)}: ${isTurbo ? t('mode_turbo', lang) : t('mode_normal', lang)}\n\n`;
       kb.push([
         { text: t('groups_btn', lang), callback_data: `groups_${phone}` },
         { text: t('source_btn', lang), callback_data: `source_${phone}` }
@@ -1915,6 +1947,19 @@ function getIntervalSec(acc) {
   if (m > 0) return Math.round(m * 60);
   return 120;
 }
+// Müvəqqəti bildiriş: hər (söhbət, yuva) üçün yalnız BİR mesaj qalır; yenisi köhnəni silir, özü 30-60 san sonra silinir
+global.noticeSlots = global.noticeSlots || {};
+function tempNotice(chatId, slot, text) {
+  const k = `${chatId}_${slot}`;
+  const prev = global.noticeSlots[k];
+  if (prev) { clearTimeout(prev.timer); bot.deleteMessage(chatId, prev.id).catch(() => {}); delete global.noticeSlots[k]; }
+  bot.sendMessage(chatId, text).then(m => {
+    const old = global.noticeSlots[k];
+    if (old) { clearTimeout(old.timer); bot.deleteMessage(chatId, old.id).catch(() => {}); }
+    const timer = setTimeout(() => { bot.deleteMessage(chatId, m.message_id).catch(() => {}); delete global.noticeSlots[k]; }, 30000 + Math.floor(Math.random() * 30001));
+    global.noticeSlots[k] = { id: m.message_id, timer };
+  }).catch(() => {});
+}
 function toast(chatId, text, ms = 4000) {
   bot.sendMessage(chatId, text).then(m => setTimeout(() => bot.deleteMessage(chatId, m.message_id).catch(() => {}), ms)).catch(() => {});
 }
@@ -2399,11 +2444,10 @@ async function runAccountLoop(chatId, phone) {
   if (global.runningAccounts.has(key)) return;
   global.runningAccounts.add(key);
   const aborted = () => isAborted(chatId, phone);
-  let tours = 0;
-  let done = new Set();
   console.log(`Göndərmə başladı: ${key}`);
   try {
-    let turboNow = false, turboOk = 0, turboTotal = 0;
+    // Hər dövr: TURBO = bütün qruplara 20-30 san ərzində, sonra 60-120 san istirahət;
+    //           NORMAL = bütün qruplara 1 dəq ərzində, sonra 15 dəq fasilə. Tur limiti YOXDUR, dayandırılana qədər davam edir.
     outer: while (true) {
       if (aborted()) break;
       const user = await getDB(`users/${chatId}`);
@@ -2417,18 +2461,17 @@ async function runAccountLoop(chatId, phone) {
       if (isLicenseFrozen(lic)) { await frozenAndNotify(chatId, user); break; }
       if (!isLicenseCurrentlyValid(lic)) { await expireAndNotify(chatId, user); break; }
 
-      if (!(Array.isArray(acc.targetGroups) && acc.targetGroups.filter(Boolean).length)) {
+      const list = (Array.isArray(acc.targetGroups) ? acc.targetGroups : []).filter(Boolean);
+      if (!list.length) {
         await setDB(`users/${chatId}/accounts/${phone}/status`, 'STOPPED');
         notifyUser(chatId, t('run_no_groups', lang, { phone }));
         break;
       }
-      const toursBeforePause = Math.max(1, parseInt(await getSetting('toursBeforePause', DEFAULT_TOURS_BEFORE_PAUSE)) || DEFAULT_TOURS_BEFORE_PAUSE);
-      const pauseMinutes = Math.max(1, parseInt(await getSetting('pauseMinutes', DEFAULT_PAUSE_MINUTES)) || DEFAULT_PAUSE_MINUTES);
+      const turbo = acc.sendMode === 'turbo';
 
       // Bağlantı + mənbə (3 növ: saved / library / custom)
       let e, sourceEntity = null;
       const srcCfg = acc.messageSource || { type: 'saved' };
-      const srcSig = JSON.stringify(srcCfg) + '|' + (acc.forwardMode || 'auto');
       try {
         e = await getSharedClient(key, acc.telegramSession);
         e.chatId = chatId; e.phone = phone;
@@ -2449,90 +2492,84 @@ async function runAccountLoop(chatId, phone) {
         continue;
       }
 
-      // ---- bir tur: qruplar siyahı sırası ilə ----
-      while (true) {
-        if (aborted()) break outer;
-        const fresh = await getDB(`users/${chatId}/accounts/${phone}`);
-        if (!fresh || fresh.status !== 'ACTIVE') break outer;
-        if (JSON.stringify(fresh.messageSource || { type: 'saved' }) + '|' + (fresh.forwardMode || 'auto') !== srcSig) continue outer; // mənbə dəyişib
-        const list = (Array.isArray(fresh.targetGroups) ? fresh.targetGroups : []).filter(Boolean);
-        const g = list.find(x => !done.has(x));
-        if (!g) break; // tur bitdi
-        done.add(g);
-
-        const startedAt = Date.now();
-        turboNow = fresh.sendMode === 'turbo';
-        const intervalMs = turboNow ? 0 : getIntervalSec(fresh) * 1000;
-        const gName = groupDisplayName(e, g);
-        let ctype = 'forward', ok = false, failDetail = '';
-        try {
-          const target = await resolveTarget(e, g);
-          let res = false;
-          if (srcCfg.type === 'library') {
-            const libSource = await getDB(`users/${chatId}/library/sources/${srcCfg.sourceId}`);
-            if (!libSource) throw new Error('LIBRARY_SOURCE_MISSING');
-            ctype = libSource.contentType || 'text';
-            res = await sendLibrarySource(e.client, libSource, target);
-          } else {
-            const ids = await fetchSourceMessages(e.client, sourceEntity); // həmişə ƏN SON mesaj
-            if (!ids.length) {
-              if (shouldNotifyError(`nosrc_${key}`, 30 * 60 * 1000)) notifyUser(chatId, t('run_no_source', lang, { phone }));
-              failDetail = 'SOURCE_EMPTY';
-            } else {
-              res = await sendSourceAsOriginal(e.client, sourceEntity, ids, target, e.isPremium, fresh.forwardMode || 'auto');
-            }
-          }
-          ok = !!res;
-          trackSend(chatId, phone, ctype, ok);
-        } catch (err) {
-          trackSend(chatId, phone, ctype, false);
-          const kind = classifySendError(err);
-          const detail = err.errorMessage || err.message || '';
-          failDetail = detail;
-          console.log(`Göndərmə xətası ${key} → ${g} [${kind}]: ${detail}`);
-          if (kind === 'logout') {
-            await setDB(`users/${chatId}/accounts/${phone}/status`, 'STOPPED');
-            notifyUser(chatId, t('err_account_logout', lang, { phone, detail }));
-            break outer;
-          } else if (kind === 'flood') {
-            // flood: istifadəçiyə bildiriş göndərilmir, bot səssiz gözləyib davam edir
-            const waitMs = Math.min(Math.max(floodSeconds(err), 60), 900) * 1000;
-            done.delete(g); // flood-dan sonra eyni qrupa yenidən cəhd
-            if (!(await interruptibleSleep(waitMs, aborted))) break outer;
-            continue;
-          } else if (kind === 'restrict') {
-            if (shouldNotifyError(`restrict_${key}_${g}`)) notifyUser(chatId, t('err_group_restrict', lang, { kind: restrictKind(err), group: gName, phone, detail }));
-          } else if (kind === 'other') {
-            if (shouldNotifyError(`other_${key}_${g}`)) notifyUser(chatId, t('err_account_other', lang, { phone, detail: `${gName}: ${detail}` }));
-          }
+      // Mənbə dövrün əvvəlində bir dəfə oxunur (ən son mesaj) -> göndəriş sürətlidir
+      let ids = null, libSource = null;
+      try {
+        if (srcCfg.type === 'library') {
+          libSource = await getDB(`users/${chatId}/library/sources/${srcCfg.sourceId}`);
+          if (!libSource) throw new Error('LIBRARY_SOURCE_MISSING');
+        } else ids = await fetchSourceMessages(e.client, sourceEntity);
+      } catch (err) {
+        const kind = classifySendError(err);
+        if (kind === 'logout') {
+          await setDB(`users/${chatId}/accounts/${phone}/status`, 'STOPPED');
+          notifyUser(chatId, t('err_account_logout', lang, { phone, detail: err.errorMessage || err.message }));
+          break;
         }
-
-        // Hər qrupa göndərişdən sonra qısa bildiriş (≈11 san sonra silinir)
-        if (turboNow) { turboTotal++; if (ok) turboOk++; }
-        else toast(chatId, ok ? t('sent_notice', lang, { group: gName, phone }) : t('fail_notice', lang, { group: gName, phone }), noticeMs());
-
-        // Interval: göndərişin başlanğıcından hesablanır
-        if (!turboNow) {
-          const waitMs = Math.max(1000, startedAt + intervalMs - Date.now());
-          if (!(await interruptibleSleep(waitMs, aborted))) break outer;
-        } else if (aborted()) break outer;
+        console.log(`Mənbə xətası ${key}: ${err.message}`);
+        ids = [];
       }
-
-      done = new Set();
-      if (turboNow) { // TURBO: bütün qruplara 1 partiya fasiləsiz, sonra 60-130 san istirahət
-        tours = 0;
-        const restMs = 60000 + Math.floor(Math.random() * 60001);
-        toast(chatId, t('turbo_rest', lang, { phone, sec: Math.round(restMs / 1000), ok: turboOk, total: turboTotal }), noticeMs());
-        turboOk = 0; turboTotal = 0;
-        if (!(await interruptibleSleep(restMs, aborted))) break;
+      if (srcCfg.type !== 'library' && !(ids && ids.length)) {
+        tempNotice(chatId, `src_${phone}`, t('run_no_source', lang, { phone }));
+        if (!(await interruptibleSleep(60000, aborted))) break;
         continue;
       }
-      tours++;
-      if (tours >= toursBeforePause) {
-        tours = 0;
-        toast(chatId, t('pause_started', lang, { tours: toursBeforePause, min: pauseMinutes }), noticeMs());
-        if (!(await interruptibleSleep(pauseMinutes * 60000, aborted))) break;
+
+      // ---- bir dövr: bütün qruplar pəncərə ərzində bərabər paylanır ----
+      const windowMs = turbo ? 20000 + Math.floor(Math.random() * 10001) : 60000;
+      const slotMs = windowMs / list.length;
+      const cycleStart = Date.now();
+      const okNames = [], failNames = [], stats = [];
+      for (let i = 0; i < list.length; i++) {
+        const g = list[i];
+        const due = cycleStart + i * slotMs - Date.now();
+        if (due > 0 && !(await interruptibleSleep(due, aborted))) break outer;
+        if (aborted()) break outer;
+
+        const gName = groupDisplayName(e, g);
+        let ctype = srcCfg.type === 'library' ? (libSource.contentType || 'text') : 'forward', ok = false, failLabel = '';
+        for (let tries = 0; tries < 4; tries++) {
+          try {
+            const target = await resolveTarget(e, g);
+            const res = srcCfg.type === 'library'
+              ? await sendLibrarySource(e.client, libSource, target)
+              : await sendSourceAsOriginal(e.client, sourceEntity, ids, target, e.isPremium, acc.forwardMode || 'auto');
+            ok = !!res;
+            break;
+          } catch (err) {
+            const kind = classifySendError(err);
+            const detail = err.errorMessage || err.message || '';
+            console.log(`Göndərmə xətası ${key} → ${g} [${kind}]: ${detail}`);
+            if (kind === 'logout') {
+              await setDB(`users/${chatId}/accounts/${phone}/status`, 'STOPPED');
+              notifyUser(chatId, t('err_account_logout', lang, { phone, detail }));
+              break outer;
+            }
+            if (kind === 'flood' && tries < 3) { // səssiz gözləyib eyni qrupa yenidən cəhd
+              const waitMs = Math.min(Math.max(floodSeconds(err), 5), 900) * 1000;
+              if (!(await interruptibleSleep(waitMs, aborted))) break outer;
+              continue;
+            }
+            failLabel = kind === 'restrict' ? `${gName} (${restrictKind(err)})` : gName;
+            break;
+          }
+        }
+        stats.push({ ctype, ok });
+        if (ok) okNames.push(gName); else failNames.push(failLabel || gName);
       }
+      trackBatch(chatId, phone, stats);
+
+      // ---- dövr hesabatı + istirahət ----
+      const restMs = turbo ? 60000 + Math.floor(Math.random() * 60001) : 15 * 60000;
+      const sec = Math.round(restMs / 1000);
+      const waitTxt = sec >= 120 ? t('unit_min', lang, { n: Math.round(sec / 60) }) : t('unit_sec', lang, { n: sec });
+      const cut = (arr, n) => arr.slice(0, n).join(', ') + (arr.length > n ? ` … +${arr.length - n}` : '');
+      let report = t('cycle_head', lang, { phone, mode: turbo ? t('mode_turbo', lang) : t('mode_normal', lang), ok: okNames.length, total: list.length });
+      if (okNames.length) report += `\n${cut(okNames, 25)}`;
+      if (failNames.length) report += `\n\n${t('cycle_failed', lang)} ${cut(failNames, 12)}`;
+      report += `\n\n${t('cycle_next', lang, { wait: waitTxt })}`;
+      tempNotice(chatId, `cyc_${phone}`, report.slice(0, 3800));
+      if (!(await interruptibleSleep(restMs, aborted))) break;
     }
   } catch (err) {
     console.error(`Runner çökdü ${key}:`, err.message);
