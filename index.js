@@ -1447,12 +1447,30 @@ async function onCallback(query) {
     return;
   }
 
+  if (data.startsWith('modeok_')) {
+    const phone = data.replace('modeok_', '');
+    const acc = await getDB(`users/${chatId}/accounts/${phone}`);
+    if (acc) {
+      await setDB(`users/${chatId}/accounts/${phone}/sendMode`, 'turbo');
+      toast(chatId, t('mode_set_turbo', lang, { phone }), 5000);
+      await onCallback({ message: query.message, data: 'manage_numbers', id: query.id, from: query.from, internal: true });
+    }
+    return;
+  }
+
   if (data.startsWith('mode_')) {
     // Göndərmə rejimi: normal <-> turbo (yalnız bu nömrə üçün). İşləyən dövr növbəti mesajda yeni rejimi görür.
     const phone = data.replace('mode_', '');
     const acc = await getDB(`users/${chatId}/accounts/${phone}`);
+    if (acc && acc.sendMode !== 'turbo') { // turbo açmazdan əvvəl xəbərdarlıq + təsdiq
+      await sendOrUpdate(chatId, t('turbo_warn', lang, { phone }), { reply_markup: { inline_keyboard: [
+        [{ text: t('turbo_confirm_btn', lang), callback_data: `modeok_${phone}` }],
+        [{ text: t('cancel_btn', lang), callback_data: 'manage_numbers' }]
+      ] } });
+      return;
+    }
     if (acc) {
-      const next = acc.sendMode === 'turbo' ? 'normal' : 'turbo';
+      const next = 'normal';
       await setDB(`users/${chatId}/accounts/${phone}/sendMode`, next);
       toast(chatId, t(next === 'turbo' ? 'mode_set_turbo' : 'mode_set_normal', lang, { phone }), 5000);
       await onCallback({ message: query.message, data: 'manage_numbers', id: query.id, from: query.from, internal: true });
@@ -1561,6 +1579,13 @@ async function onCallback(query) {
     await sendOrUpdate(chatId, t('scan_done', lang, { count: selected.length }), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } });
     return;
   }
+  if (data === 'scan_all' || data === 'scan_none') {
+    const session = userSessions[chatId];
+    if (!session?.scanGroups) { await sendOrUpdate(chatId, t('session_expired', lang), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } }); return; }
+    session.scanSelected = data === 'scan_all' ? new Set(session.scanGroups.map((_, i) => i)) : new Set();
+    await sendScanPage(chatId);
+    return;
+  }
   if (data === 'scan_more') {
     if (!userSessions[chatId]) { await sendOrUpdate(chatId, t('session_expired', lang), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } }); return; }
     userSessions[chatId].scanPage++;
@@ -1612,8 +1637,10 @@ async function onCallback(query) {
     return;
   }
 
-  if (data.startsWith('groups_')) {
-    const phone = data.replace('groups_', '');
+  if (data.startsWith('groups_') || data.startsWith('groupsp_')) {
+    let phone, page = 0;
+    if (data.startsWith('groupsp_')) { const mm = data.match(/^groupsp_(\d+)_(\d+)$/); if (!mm) return; phone = mm[1]; page = parseInt(mm[2]); }
+    else phone = data.replace('groups_', '');
     const acc = await getDB(`users/${chatId}/accounts/${phone}`);
     if (!acc) { await sendOrUpdate(chatId, t('no_numbers', lang), { reply_markup: { inline_keyboard: [[{ text: t('back_main', lang), callback_data: 'back_to_main' }]] } }); return; }
     const groups = acc.targetGroups || [];
@@ -1621,15 +1648,22 @@ async function onCallback(query) {
     const kb = [];
     if (groups.length === 0) msg += t('no_groups', lang);
     else {
-      const displayGroups = groups.slice(0, 90);
-      if (groups.length > 90) msg += t('groups_limit_note', lang);
-      displayGroups.forEach((g, i) => {
+      const PER = 25, pages = Math.ceil(groups.length / PER);
+      if (page >= pages) page = pages - 1;
+      if (page < 0) page = 0;
+      msg += `📖 ${page + 1}/${pages} (${groups.length})\n\n`;
+      groups.slice(page * PER, page * PER + PER).forEach((g, j) => {
+        const i = page * PER + j;
         let display = g;
         if (g.startsWith('chat:')) { const parts = g.split(' - '); display = parts.length > 1 ? parts.slice(1).join(' - ') : parts[0]; }
         msg += `${i + 1}. ${escapeMarkdown(display)}\n`;
         const safeGroupName = Array.from(display || '').slice(0, 20).join('');
         kb.push([{ text: t('del_group_btn', lang, { group: safeGroupName }), callback_data: `delgroup_${phone}_${i}` }]);
       });
+      const nav = [];
+      if (page > 0) nav.push({ text: t('scan_back', lang), callback_data: `groupsp_${phone}_${page - 1}` });
+      if (page < pages - 1) nav.push({ text: t('scan_more', lang), callback_data: `groupsp_${phone}_${page + 1}` });
+      if (nav.length) kb.push(nav);
     }
     kb.push([{ text: t('add_group_btn', lang), callback_data: `addgroup_${phone}` }]);
     kb.push([{ text: t('back_btn', lang), callback_data: 'manage_numbers' }]);
@@ -1774,7 +1808,7 @@ async function onCallback(query) {
 async function fetchGroupsForScan(e) {
   let dialogs = [];
   for (let attempt = 0; attempt < 2; attempt++) {
-    dialogs = await withTimeout(e.client.getDialogs({ limit: 1000 }), 120000, 'Dialogs');
+    dialogs = await withTimeout(e.client.getDialogs({ limit: 5000 }), 300000, 'Dialogs');
     if (dialogs && dialogs.length) break;
     await sleep(1500); // yeni qoşulmuş sessiyada ilk cavab boş gələ bilər
   }
@@ -1823,6 +1857,7 @@ async function sendScanPage(chatId) {
   if (page > 0) nav.push({ text: t('scan_back', lang), callback_data: 'scan_back' });
   if (page < total - 1) nav.push({ text: t('scan_more', lang), callback_data: 'scan_more' });
   if (nav.length) kb.inline_keyboard.push(nav);
+  kb.inline_keyboard.push([{ text: t('scan_all', lang), callback_data: 'scan_all' }, { text: t('scan_none', lang), callback_data: 'scan_none' }]);
   kb.inline_keyboard.push([{ text: t('scan_confirm', lang), callback_data: 'scan_confirm' }]);
   kb.inline_keyboard.push([{ text: t('back_btn', lang), callback_data: 'manage_numbers' }]);
   await sendOrUpdate(chatId, text, { reply_markup: kb });
@@ -2097,7 +2132,7 @@ async function startQrLogin(chatId, lang, from) {
 // ============ QRUP / MƏNBƏ ÇÖZÜMÜ ============
 async function ensureDialogs(e, force = false) {
   if (!force && e.dialogsList && Date.now() - e.dialogsAt < 10 * 60 * 1000) return;
-  try { e.dialogsList = await withTimeout(e.client.getDialogs({ limit: 500 }), 40000, 'Dialogs'); e.dialogsAt = Date.now(); }
+  try { e.dialogsList = await withTimeout(e.client.getDialogs({ limit: 5000 }), 300000, 'Dialogs'); e.dialogsAt = Date.now(); }
   catch (err) { console.log('getDialogs:', err.message); }
 }
 function findDialogById(e, idStr) {
@@ -2368,7 +2403,7 @@ async function runAccountLoop(chatId, phone) {
   let done = new Set();
   console.log(`Göndərmə başladı: ${key}`);
   try {
-    let turboNow = false;
+    let turboNow = false, turboOk = 0, turboTotal = 0;
     outer: while (true) {
       if (aborted()) break;
       const user = await getDB(`users/${chatId}`);
@@ -2473,18 +2508,22 @@ async function runAccountLoop(chatId, phone) {
         }
 
         // Hər qrupa göndərişdən sonra qısa bildiriş (≈11 san sonra silinir)
-        toast(chatId, ok ? t('sent_notice', lang, { group: gName, phone }) : t('fail_notice', lang, { group: gName, phone }), noticeMs());
+        if (turboNow) { turboTotal++; if (ok) turboOk++; }
+        else toast(chatId, ok ? t('sent_notice', lang, { group: gName, phone }) : t('fail_notice', lang, { group: gName, phone }), noticeMs());
 
         // Interval: göndərişin başlanğıcından hesablanır
-        const waitMs = Math.max(turboNow ? 300 : 1000, startedAt + intervalMs - Date.now());
-        if (!(await interruptibleSleep(waitMs, aborted))) break outer;
+        if (!turboNow) {
+          const waitMs = Math.max(1000, startedAt + intervalMs - Date.now());
+          if (!(await interruptibleSleep(waitMs, aborted))) break outer;
+        } else if (aborted()) break outer;
       }
 
       done = new Set();
       if (turboNow) { // TURBO: bütün qruplara 1 partiya fasiləsiz, sonra 60-130 san istirahət
         tours = 0;
-        const restMs = 60000 + Math.floor(Math.random() * 70001);
-        toast(chatId, t('turbo_rest', lang, { phone, sec: Math.round(restMs / 1000) }), noticeMs());
+        const restMs = 60000 + Math.floor(Math.random() * 60001);
+        toast(chatId, t('turbo_rest', lang, { phone, sec: Math.round(restMs / 1000), ok: turboOk, total: turboTotal }), noticeMs());
+        turboOk = 0; turboTotal = 0;
         if (!(await interruptibleSleep(restMs, aborted))) break;
         continue;
       }
